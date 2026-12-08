@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cuaderno de Álgebra</title>
+<meta name="theme-color" content="#1d3a8a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: maestro particular, firme y divertido; disciplina sin regaños.
+   IDEA: un cuaderno cuadriculado de matemáticas con margen rojo y entregas selladas.
+   PICTURE: la hoja de la semana: tema, cuenta regresiva y sello de estado.
+   COLOUR and TYPE: papel blanco, tinta azul, margen rojo, resaltador amarillo; Kalam + Atkinson Hyperlegible.
+   LAYOUT: barra de semanas arriba, hoja central en una columna, panel del papá aparte. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f7f8fb,#141a22);--paper:light-dark(#ffffff,#1b2330);--grid:light-dark(#dfe7f3,#253144);
+--ink:light-dark(#172036,#e8edf6);--soft:light-dark(#55607a,#a7b2c6);--blue:light-dark(#1d3a8a,#8fb0ff);
+--red:light-dark(#c8322f,#ff7b72);--hl:light-dark(#ffe45c,#ffd84a);--ok:light-dark(#11693f,#5fd394);--warn:light-dark(#a25a00,#ffb454);--line:light-dark(#d5dbe6,#33405a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:Kalam,"Comic Sans MS",cursive;line-height:1.1;margin:0 0 .4em;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,46px);color:var(--blue)}h2{font-size:30px;color:var(--blue)}h3{font-size:24px;margin-top:1.2em}h4{font-size:20px;margin-top:1em}
+header{background:var(--paper);border-bottom:2px solid var(--line);padding:14px max(4vw,16px)}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;max-width:1100px;margin:auto}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav a{font-weight:700;color:var(--soft);text-decoration:none;padding:10px 14px;border-radius:10px;min-height:44px;display:inline-flex;align-items:center}
+nav a.on{background:var(--hl);color:#172036}
+main{max-width:1100px;margin:auto;padding:20px max(4vw,16px) 60px}
+.weeks{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 12px;scroll-snap-type:x mandatory}
+.wk{flex:none;scroll-snap-align:start;width:46px;height:46px;border-radius:10px;border:2px solid var(--line);background:var(--paper);color:var(--ink);font:700 15px "Atkinson Hyperlegible",sans-serif;cursor:pointer;position:relative}
+.wk[disabled]{opacity:.35;cursor:not-allowed}.wk.sel{outline:3px solid var(--blue);outline-offset:1px}
+.wk.s-aprobada{background:var(--ok);color:#fff;border-color:var(--ok)}.wk.s-vencida{background:var(--red);color:#fff;border-color:var(--red)}
+.wk.s-recuperada{background:var(--warn);color:#fff;border-color:var(--warn)}.wk.s-rechazada{border-color:var(--warn);border-style:dashed}
+.sheet{background:var(--paper);border-radius:14px;box-shadow:0 1px 0 var(--line),0 10px 30px -18px #0005;position:relative;overflow:hidden;
+background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px}
+.sheet::before{content:"";position:absolute;top:0;bottom:0;left:52px;width:2px;background:var(--red);opacity:.75}
+.in{padding:24px 24px 28px 76px}
+@media(max-width:600px){.in{padding:18px 14px 22px 34px}.sheet::before{left:20px}}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--soft);font-size:15px;margin:.2em 0 1em}
+.stamp{display:inline-block;font:700 18px Kalam,cursive;padding:4px 14px;border:3px solid currentColor;border-radius:8px;transform:rotate(-3deg)}
+.st-aprobada{color:var(--ok)}.st-vencida{color:var(--red)}.st-recuperada{color:var(--warn)}.st-rechazada{color:var(--warn)}.st-pendiente{color:var(--blue)}.st-bloqueada{color:var(--soft)}
+.count{font:700 clamp(26px,4vw,38px) Kalam,cursive;color:var(--red);white-space:nowrap}
+.hl{background:linear-gradient(transparent 55%,color-mix(in srgb,var(--hl) 70%,transparent) 55%)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:0;margin:.4em 0 1em;list-style:none}.chips li{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:15px}
+.box{border:2px solid var(--line);border-radius:12px;padding:16px 18px;margin:16px 0;background:var(--paper)}
+.box.alert{border-color:var(--red);background:color-mix(in srgb,var(--red) 8%,var(--paper))}
+.box.good{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 8%,var(--paper))}
+.box h3{margin-top:0}
+button,.btn{font:700 16px "Atkinson Hyperlegible",sans-serif;min-height:44px;padding:10px 18px;border-radius:10px;border:2px solid var(--blue);background:var(--blue);color:var(--paper);cursor:pointer}
+button.ghost{background:transparent;color:var(--blue)}button[disabled]{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible,.wk:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+input,textarea{font:16px "Atkinson Hyperlegible",sans-serif;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);width:100%}
+textarea{min-height:90px;resize:vertical}
+.lesson{font-size:17px}.lesson p{margin:.5em 0}.lesson ul,.lesson ol{padding-left:1.3em}.lesson li{margin:.2em 0}
+.m{font-family:"Atkinson Hyperlegible",monospace;background:color-mix(in srgb,var(--hl) 35%,transparent);padding:0 4px;border-radius:4px;white-space:pre-wrap}
+.step{display:block;border-left:4px solid var(--blue);padding:2px 0 2px 10px;margin:4px 0}
+.tip{border-left:4px solid var(--red);padding:4px 12px;margin:10px 0;background:color-mix(in srgb,var(--red) 6%,transparent)}
+.probs{counter-reset:p;list-style:none;padding:0}.probs li{counter-increment:p;padding:10px 0 10px 44px;position:relative;border-bottom:1px dashed var(--line);white-space:pre-wrap}
+.probs li::before{content:counter(p);position:absolute;left:0;top:8px;width:32px;height:32px;border-radius:50%;background:var(--blue);color:var(--paper);font:700 16px Kalam,cursive;display:grid;place-items:center}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.thumbs img{width:96px;height:96px;object-fit:cover;border-radius:8px;border:2px solid var(--line)}
+.att{border-top:1px solid var(--line);padding:12px 0}.att:first-child{border-top:0}
+.chat{display:grid;gap:10px;margin:12px 0}.msg{padding:10px 14px;border-radius:12px;max-width:92%}
+.msg.me{justify-self:end;background:color-mix(in srgb,var(--blue) 14%,var(--paper))}.msg.ai{background:var(--bg);border:1px solid var(--line)}
+.muted{color:var(--soft);font-size:15px}.err{color:var(--red);font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--soft);font-weight:700}
+td.n{text-align:right;white-space:nowrap}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:12px 0 20px}
+.kpi{background:var(--paper);border:2px solid var(--line);border-radius:12px;padding:12px 14px}.kpi b{display:block;font:700 34px Kalam,cursive;color:var(--blue);line-height:1.1}
+.bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--ok)}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--blue);border-radius:50%;animation:r 1s linear infinite;vertical-align:-3px}
+@keyframes r{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.scroll{overflow-x:auto}
+.chip-t{display:inline-block;font-size:13px;font-weight:700;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
+.days{display:flex;gap:4px;flex-wrap:wrap}.days span{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;font-size:11px;color:#fff;font-weight:700}
+.lnbad{background:color-mix(in srgb,var(--red) 18%,transparent);border-radius:4px}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
+.steps{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px;padding:0;list-style:none}
+.steps li{border:2px solid var(--line);border-radius:999px;padding:4px 12px;font-size:15px;font-weight:700;color:var(--soft);background:var(--paper)}
+.steps li.done{border-color:var(--ok);color:var(--ok)}.steps li.now{border-color:var(--blue);color:var(--blue)}
+.lock{border:2px dashed var(--line);border-radius:12px;padding:14px 16px;color:var(--soft);background:var(--paper)}
+.lvl{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;margin-right:6px;background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue);vertical-align:2px}
+.q{font:700 clamp(24px,4vw,34px)/1.3 "Atkinson Hyperlegible",sans-serif;margin:.4em 0;overflow-wrap:anywhere}
+.done-stamp{display:inline-block;font:700 15px Kalam,cursive;color:var(--ok);border:2px solid var(--ok);border-radius:8px;padding:2px 10px;margin-top:6px}
+.quota{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 10px;align-items:center;margin-top:8px;font-size:15px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}}
+</style>
+
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header><div class="top">
+  <div><h1 style="margin:0">Cuaderno de Álgebra</h1><div class="muted">Aritmética y Álgebra · UAA · 26 semanas · no se brincan pasos</div></div>
+  <div class="row"><span id="dsk"></span><nav><a href="#semana" id="n-semana">Esta semana</a><a href="#gimnasio" id="n-gimnasio">Gimnasio</a><a href="#plan" id="n-plan">Plan</a><a href="#panel" id="n-panel">Panel de papá</a></nav></div>
+</div></header>
+<main id="app"><p class="muted"><span class="spin"></span> Abriendo el cuaderno…</p></main>
+<script>
+{
+// ===== MOTOR DEL GIMNASIO (sin DOM; se prueba en node) =====
+const RACHA=5;
+const PLAN_START_KEY='2026-12-07';
+let GYM_FROM='';const gymStart=()=>GYM_FROM>PLAN_START_KEY?GYM_FROM:PLAN_START_KEY;
+const BASE_Q={S:10,D:10}, PEN_Q={S:15,D:15};
+const SUPMAP={'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9'};
+function tok(s){
+  s=String(s).replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g,m=>'^'+[...m].map(c=>SUPMAP[c]).join('')).replace(/[−–—‐]/g,'-').replace(/[×·•∙⋅]/g,'*').replace(/[÷:]/g,'/').replace(/[\[{]/g,'(').replace(/[\]}]/g,')').replace(/,/g,'.');
+  const t=[];let i=0;
+  while(i<s.length){const c=s[i];
+    if(/\s/.test(c)){i++;continue}
+    if(/[0-9.]/.test(c)){let j=i;while(j<s.length&&/[0-9.]/.test(s[j]))j++;const raw=s.slice(i,j),v=Number(raw);if(!isFinite(v)||raw==='.')throw new Error('Número mal escrito: '+raw);t.push({k:'n',v});i=j;continue}
+    if(/[a-zA-Z]/.test(c)){t.push({k:'v',v:c});i++;continue}
+    if('+-*/^()'.includes(c)){t.push({k:c});i++;continue}
+    throw new Error('No reconozco el símbolo "'+c+'"');
+  }
+  return t;
+}
+function parse(s){
+  const t=tok(s);let p=0;
+  if(!t.length)throw new Error('La línea está vacía');
+  const eat=k=>{if(t[p]&&t[p].k===k){p++;return true}return false};
+  function expr(){let n=term();while(t[p]&&(t[p].k==='+'||t[p].k==='-')){const o=t[p++].k;n={o,a:n,b:term()}}return n}
+  function term(){let n=unary();for(;;){const q=t[p];if(!q)break;
+    if(q.k==='*'||q.k==='/'){p++;n={o:q.k,a:n,b:unary()}}
+    else if(q.k==='n'||q.k==='v'||q.k==='('){n={o:'*',a:n,b:power()}}
+    else break}return n}
+  function unary(){if(eat('-'))return {o:'neg',a:unary()};if(eat('+'))return unary();return power()}
+  function power(){const b=prim();if(eat('^'))return {o:'^',a:b,b:unary()};return b}
+  function prim(){const q=t[p++];if(!q)throw new Error('La línea quedó incompleta');
+    if(q.k==='n')return {o:'n',v:q.v};if(q.k==='v')return {o:'v',v:q.v};
+    if(q.k==='('){if(t[p]&&t[p].k===')')throw new Error('Hay un paréntesis vacío');const e=expr();if(!eat(')'))throw new Error('Falta cerrar un paréntesis');return e}
+    if(q.k===')')throw new Error('Sobra un paréntesis de cierre');
+    throw new Error('Falta un número o una letra después de "'+q.k+'"')}
+  const e=expr();if(p<t.length)throw new Error(t[p].k===')'?'Sobra un paréntesis de cierre':'Sobra algo en la línea');return e;
+}
+function ev(n,env){switch(n.o){
+  case 'n':return n.v;
+  case 'v':if(!(n.v in env))throw new Error('La letra "'+n.v+'" no está en este ejercicio');return env[n.v];
+  case 'neg':return -ev(n.a,env);
+  case '+':return ev(n.a,env)+ev(n.b,env);case '-':return ev(n.a,env)-ev(n.b,env);
+  case '*':return ev(n.a,env)*ev(n.b,env);case '/':return ev(n.a,env)/ev(n.b,env);
+  case '^':return Math.pow(ev(n.a,env),ev(n.b,env))}}
+const vars=s=>[...new Set(tok(String(s).replace(/=/g,' ')).filter(x=>x.k==='v').map(x=>x.v))];
+const nTerms=n=>(n.o==='+'||n.o==='-')?nTerms(n.a)+nTerms(n.b):1;
+const near=(a,b)=>isFinite(a)&&isFinite(b)&&Math.abs(a-b)<=1e-7*Math.max(1,Math.abs(a),Math.abs(b));
+const LIT=/^\s*[-−–]?\s*(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+))?\s*$/;
+const isLit=s=>LIT.test(s);
+function litProblem(s){const m=String(s).match(LIT);if(!m||!m[2])return '';if(/\./.test(m[1]))return 'No mezcles decimales con fracciones.';const a=+m[1],b=+m[2];if(b===0)return 'No se puede dividir entre cero.';if(b===1)return 'Una fracción entre 1 se escribe como número entero.';if(a%b===0)return `${m[1]}/${m[2]} todavía se puede dividir: escribe el número entero.`;if(gcd(a,b)!==1)return `La fracción ${m[1]}/${m[2]} no está simplificada.`;return ''}
+function eqF(line){const parts=line.split('=');if(parts.length!==2)throw new Error(parts.length<2?'A esta línea le falta el signo =':'Cada paso lleva un solo signo =');
+  if(!parts[0].trim()||!parts[1].trim())throw new Error('Falta un lado de la igualdad');
+  const L=parse(parts[0]),R=parse(parts[1]);return env=>ev(L,env)-ev(R,env)}
+
+// ---- formato de problemas ----
+const R_=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const NZ=(a,b,ex=[0])=>{let v;do v=R_(a,b);while(ex.includes(v));return v};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const N=v=>v<0?'−'+(-v):String(v);
+const P=v=>v<0?'(−'+(-v)+')':String(v);
+const OP=v=>v<0?'− '+(-v):'+ '+v;
+const SUP=p=>({2:'²',3:'³',4:'⁴',5:'⁵',6:'⁶'})[p]||('^'+p);
+const mono=(c,p,first)=>{const a=Math.abs(c),body=((a===1&&p>0)?'':String(a))+(p>0?'x':'')+(p>1?SUP(p):'');return first?(c<0?'−':'')+body:(c<0?' − ':' + ')+body};
+const poly=list=>list.map(([c,p],i)=>mono(c,p,i===0)).join('');
+function gcd(a,b){a=Math.abs(a);b=Math.abs(b);while(b){[a,b]=[b,a%b]}return a||1}
+const fr=(n,d)=>{if(d<0){n=-n;d=-d}const g=gcd(n,d);n/=g;d/=g;return d===1?N(n):(n<0?'−':'')+Math.abs(n)+'/'+d};
+const frP=(n,d)=>{const s=fr(n,d);return s.startsWith('−')?'('+s+')':s};
+const DEN=[2,3,4,5,6,8,10,12];
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+const LAD={
+S:{name:'Ley de signos',short:'Signos',levels:[
+{n:'Suma de dos números con signo',k:'num',min:1,tip:'Mismo signo: se suman y se queda el signo. Signos distintos: se restan y gana el signo del número más grande.',g:()=>{const a=NZ(-12,12),b=NZ(-12,12);return pick([`${N(a)} ${OP(b)}`,`${N(a)} + ${P(b)}`])}},
+{n:'Restar números negativos',k:'num',min:2,tip:'Restar un negativo es sumar: − (−5) = + 5. Paso 1: reescribe sin el doble signo. Paso 2: resuelve.',g:()=>{const a=NZ(-15,15),b=pick([NZ(-15,-1),NZ(-15,-1),NZ(1,15)]);return `${N(a)} − ${P(b)}`}},
+{n:'Cadena de sumas y restas',k:'num',min:2,tip:'Primero quita los dobles signos (− (−) = +, + (−) = −). Después suma de izquierda a derecha.',g:()=>{let q=N(NZ(-15,15));for(let i=0;i<3;i++){const v=NZ(-15,15);q+=' '+pick([OP(v),'+ '+P(v),'− '+P(v)])}return q}},
+{n:'Multiplicar y dividir dos números',k:'num',min:1,tip:'Signos iguales dan +. Signos diferentes dan −. Vale igual para multiplicar y para dividir.',g:()=>{const a=NZ(-12,12),b=NZ(-12,12);return pick([`${P(a)} · ${P(b)}`,`${P(a*b)} ÷ ${P(b)}`])}},
+{n:'Producto de varios factores',k:'num',min:2,tip:'Cuenta los negativos: si son pares, el resultado es +; si son impares, es −. Multiplica de dos en dos, una línea por multiplicación.',g:()=>{const k=R_(3,4);return Array.from({length:k},()=>'('+N(NZ(-6,6))+')').join('')}},
+{n:'Jerarquía de operaciones con signos',k:'num',min:2,tip:'Primero multiplicaciones y divisiones, después sumas y restas. Cada resultado parcial con su signo, en su propia línea.',g:()=>{const a=NZ(-9,9),b=NZ(-9,9),c=NZ(-9,9),d=NZ(-6,6,[0,1]);return pick([`${N(a)} · ${P(b)} + ${P(c*d)} ÷ ${P(d)}`,`${P(c*d)} ÷ ${P(d)} − ${P(a)} · ${P(b)}`])}},
+{n:'Potencias de números negativos',k:'num',min:1,tip:'(−3)² = 9, pero −3² = −9: el exponente solo toca lo que tiene pegado. Con paréntesis: exponente par da +, impar da −.',g:()=>{const a=R_(2,5),n=R_(2,4),b=R_(2,6);return pick([`(−${a})${SUP(n)}`,`−${a}${SUP(n)}`,`(−${a})${SUP(n)} − ${b}²`,`−(−${a})${SUP(n)}`])}},
+{n:'Un paréntesis con menos adelante',k:'num',min:2,tip:'Un menos antes del paréntesis cambia el signo de TODO lo de adentro. Paso 1: quita el paréntesis cambiando signos. Paso 2: resuelve.',g:()=>{const a=NZ(-12,12),b=NZ(-12,12),c=NZ(-12,12),d=NZ(-12,12);return pick([`${N(a)} − (${N(b)} ${OP(c)})`,`${N(a)} − (${N(b)} − ${P(c)}) + ${P(d)}`])}},
+{n:'Agrupaciones anidadas',k:'num',min:3,tip:'De adentro hacia afuera: primero ( ), luego [ ]. Un paso por cada signo de agrupación que quitas.',g:()=>{const [a,b,c,d]=[NZ(-12,12),NZ(-12,12),NZ(-12,12),NZ(-12,12)];return `${N(a)} − [${N(b)} − (${N(c)} ${OP(d)})]`}},
+{n:'Potencias, jerarquía y agrupaciones',k:'num',min:2,tip:'Orden: agrupaciones, potencias, multiplicaciones y divisiones, sumas y restas. (−b)² siempre es positivo.',g:()=>{const a=NZ(-6,6),b=NZ(-9,9),c=NZ(-6,6),k=NZ(-4,4,[0,1]),d=NZ(-6,6),e=NZ(-6,6);return pick([`(${N(b)})² − 4(${N(a)})(${N(c)})`,`${N(k)}[${N(b)} − (${N(c)})²] + ${P(d)} · ${P(e)}`])}},
+{n:'Llaves, corchetes y paréntesis',k:'num',min:4,tip:'De adentro hacia afuera: ( ) → [ ] → { }. Cada vez que quitas uno, revisa el signo que tenía adelante.',g:()=>{const v=Array.from({length:6},()=>NZ(-12,12));return `${N(v[0])} − {${N(v[1])} + [${N(v[2])} − (${N(v[3])} ${OP(v[4])})] ${OP(v[5])}}`}},
+{n:'Fracciones con signo: suma y resta',k:'num',min:2,tip:'Paso 1: común denominador, cada numerador con su signo. Paso 2: suma los numeradores. El resultado como fracción simplificada, por ejemplo −7/12.',g:()=>{let d1,d2,n1,n2;do{d1=pick(DEN);d2=pick(DEN);n1=NZ(-9,9);n2=NZ(-9,9)}while(n1%d1===0||n2%d2===0);return `${fr(n1,d1)} ${pick(['+','−'])} ${frP(n2,d2)}`}},
+{n:'Fracciones con signo: multiplicación y división',k:'num',min:2,tip:'Primero decide el signo (iguales +, diferentes −). Luego multiplica numerador por numerador; para dividir, multiplica por el recíproco.',g:()=>{const f=()=>{let n,d;do{n=NZ(-9,9);d=pick(DEN)}while(n%d===0);return frP(n,d)};return pick([`${f()} · ${f()}`,`${f()} ÷ ${f()}`])}},
+{n:'Todo junto con fracciones',k:'num',min:3,tip:'Agrupaciones, potencias, multiplicaciones, sumas. Cada operación en su línea. El signo se decide antes de hacer la cuenta.',g:()=>{const p=R_(1,3),q=R_(2,4),m=NZ(-3,3),a=NZ(-6,6),s=R_(2,4),r=NZ(1,5),t=NZ(-3,3);return `−(${fr(p,q)})² ${m<0?'−':'+'} ${Math.abs(m)}[${N(a)} + (${fr(-r,s)})(${N(s*t)})]`}},
+{n:'Quitar paréntesis con letras',k:'alg',min:1,tip:'−(3x − 5) = −3x + 5: el menos cambia el signo de cada término de adentro, uno por uno.',g:()=>{const t=pick([2,3]);const L=t===2?[[NZ(-9,9),1],[NZ(-9,9),0]]:[[NZ(-6,6),2],[NZ(-9,9),1],[NZ(-9,9),0]];return {q:`−(${poly(L)})`,terms:t}}},
+{n:'Reducir términos semejantes',k:'alg',min:1,tip:'Solo se juntan términos con la misma letra y el mismo exponente. Cada coeficiente se suma con su signo.',g:()=>{let a,b,c,d;do{a=NZ(-9,9);b=NZ(-9,9);c=NZ(-9,9);d=NZ(-9,9)}while(a+c===0||b+d===0);return {q:poly(shuffle([[a,1],[b,0],[c,1],[d,0]])),terms:2}}},
+{n:'Distribuir y reducir',k:'alg',min:2,tip:'Paso 1: multiplica el número de afuera por CADA término de adentro, con signos. Paso 2: junta términos semejantes.',g:()=>{let a,b,c,k,d,e;do{a=NZ(-9,9);b=NZ(-9,9);c=NZ(-9,9);k=NZ(-5,5,[0,1]);d=NZ(-5,5);e=NZ(-9,9)}while(a-b+k*d===0||-c+k*e===0);return {q:`${mono(a,1,true)} − (${poly([[b,1],[c,0]])}) ${k<0?'−':'+'} ${Math.abs(k)}(${poly([[d,1],[e,0]])})`,terms:2}}},
+{n:'Agrupaciones anidadas con letras',k:'alg',min:3,tip:'Igual que con números: de adentro hacia afuera, y cada menos voltea los signos de lo que tiene dentro.',g:()=>{let a,b,c,d,e;do{a=NZ(-9,9);b=NZ(-9,9);c=NZ(-9,9);d=NZ(-9,9);e=NZ(-9,9)}while(a-b+c===0||d-e===0);return {q:`${mono(a,1,true)} − [${mono(b,1,true)} − (${poly([[c,1],[d,0]])})${mono(e,0)}]`,terms:2}}},
+{n:'Multiplicar monomios con signo',k:'alg',min:1,tip:'Signo primero, luego números, luego letras: x² · x³ = x⁵ (los exponentes se suman).',g:()=>{const k=R_(2,3);const f=Array.from({length:k},()=>'('+mono(NZ(-6,6),R_(1,3),true)+')');return {q:f.join(''),terms:1}}},
+{n:'Polinomio por monomio con signo',k:'alg',min:2,tip:'Distribuye cada signo con cuidado, después reduce. Revisa cada término: signo, número, letra y exponente.',g:()=>{let a,b,c,k,e;do{a=NZ(-6,6);b=NZ(-6,6);c=NZ(-9,9);k=NZ(-6,6,[0,1]);e=NZ(-9,9)}while(a*b+k===0||a*c+k*e===0);return {q:`${mono(a,1,true)}(${poly([[b,1],[c,0]])}) ${k<0?'−':'+'} ${Math.abs(k)}(x²${mono(e,1)})`,terms:2}}}
+]},
+D:{name:'Despejes',short:'Despejes',levels:[
+{n:'Un paso: sumar o restar',k:'eq',min:2,tip:'Lo que está sumando pasa restando, y lo que está restando pasa sumando. Paso 1: pásalo. Paso 2: haz la cuenta.',g:()=>{const x=NZ(-12,12,[]),a=NZ(-12,12);return pick([`x ${OP(a)} = ${N(x+a)}`,`${N(a)} + x = ${N(x+a)}`])}},
+{n:'Un paso: multiplicar o dividir',k:'eq',min:2,tip:'Lo que multiplica pasa dividiendo CON SU SIGNO: −3x = 12 → x = 12/(−3). Lo que divide pasa multiplicando.',g:()=>{const a=NZ(-9,9,[0,1,-1]),k=NZ(-9,9);return pick([`${N(a)}x = ${N(a*k)}`,`x/${P(a)} = ${N(k)}`])}},
+{n:'Dos pasos',k:'eq',min:3,tip:'Primero mueve el número que suma o resta; al final, el que multiplica. Nunca al revés.',g:()=>{const a=NZ(-9,9,[0,1,-1]),b=NZ(-15,15),x=NZ(-10,10,[]);return `${N(a)}x ${OP(b)} = ${N(a*x+b)}`}},
+{n:'Dos pasos con negativos',k:'eq',min:3,tip:'El signo del número que pasas va con él. −4x = 20 → x = 20/(−4) = −5.',g:()=>{const A=R_(2,9),B=R_(1,15),b=NZ(-15,15),x=NZ(-10,10,[]);return pick([`−${A}x − ${B} = ${N(-A*x-B)}`,`${N(b)} − ${A}x = ${N(b-A*x)}`])}},
+{n:'x en los dos lados',k:'eq',min:4,tip:'Paso 1: todas las x de un lado. Paso 2: todos los números del otro. Paso 3: reduce. Paso 4: despeja.',g:()=>{let a,c;do{a=NZ(-9,9);c=NZ(-9,9)}while(a===c);const b=NZ(-15,15),x=NZ(-10,10,[]);return `${N(a)}x ${OP(b)} = ${N(c)}x ${OP((a-c)*x+b)}`}},
+{n:'Con paréntesis',k:'eq',min:5,tip:'Paso 1: quita paréntesis multiplicando con signos. Luego es igual que x en los dos lados.',g:()=>{for(;;){let a,c;do{a=NZ(-6,6,[0,1]);c=NZ(-6,6,[0,1])}while(a===c);const b=NZ(-9,9),d=NZ(-9,9),x=NZ(-8,8,[]),e=a*(x+b)-c*(x+d);if(e)return `${N(a)}(x ${OP(b)}) = ${N(c)}(x ${OP(d)}) ${OP(e)}`}}},
+{n:'Menos antes del paréntesis',k:'eq',min:5,tip:'−(x + 5) = −x − 5 y −3(2 − x) = −6 + 3x. Escribe esa línea completa antes de mover nada.',g:()=>{for(;;){const A=R_(2,6),b=NZ(-9,9),c=NZ(-9,9),d=NZ(-6,6),x=NZ(-8,8,[]);const co=A-1-d;if(!co)continue;const e=co*x-A*b-c;if(e)return `−${A}(${N(b)} − x) − (x ${OP(c)}) = ${N(d)}x ${OP(e)}`}}},
+{n:'Con fracciones',k:'eq',min:4,tip:'Elimina denominadores multiplicando TODA la ecuación por el mínimo común múltiplo. Cada término se multiplica, con su signo.',g:()=>{if(Math.random()<0.5){const a=R_(2,6),k=NZ(-6,6),b=NZ(-9,9);return `x/${a} ${OP(b)} = ${N(k+b)}`}for(;;){let b,d;do{b=R_(2,6);d=R_(2,6)}while(b===d);const x=NZ(-8,8,[]),k=NZ(-5,5),a1=b*k-x,a2=d*k-x;if(a1&&a2)return `(x ${OP(a1)})/${b} = (x ${OP(a2)})/${d}`}}},
+{n:'Fórmulas de un paso',k:'lit',min:1,tip:'Una fórmula se despeja igual que una ecuación: las demás letras son números que todavía no conoces.',g:()=>pick([{q:'v = d/t',T:'d'},{q:'F = m·a',T:'m'},{q:'A = b·h',T:'h'},{q:'P = 4s',T:'s'},{q:'I = V/R',T:'V'},{q:'d = v·t',T:'t'}])},
+{n:'Fórmulas de dos pasos',k:'lit',min:2,tip:'Primero lo que suma o resta, después lo que multiplica. Igual que con números.',g:()=>pick([{q:'y = m·x + b',T:'x'},{q:'P = 2a + 2b',T:'a'},{q:'v = u + a·t',T:'t'},{q:'S = n·d + c',T:'n'},{q:'y = a − b·x',T:'x'}])},
+{n:'Fórmulas con fracciones y paréntesis',k:'lit',min:3,tip:'Quita primero el denominador (multiplicando ambos lados), luego el paréntesis, luego lo demás.',g:()=>pick([{q:'A = (b·h)/2',T:'b'},{q:'F = (9/5)·C + 32',T:'C'},{q:'A = ((B + b)·h)/2',T:'B'},{q:'y − k = m(x − h)',T:'x'},{q:'C = (5/9)(F − 32)',T:'F'}])},
+{n:'Ecuaciones con fracciones y negativos',k:'eq',min:5,tip:'Mínimo común múltiplo, multiplica toda la ecuación, quita paréntesis con signos, agrupa y despeja.',g:()=>{const d=R_(2,5),x=d*NZ(-5,5,[]);let b;do b=R_(2,5);while(b===d);const a=x+b*NZ(-4,4);return `(${N(a)} − x)/${b} = ${N((a-x)/b+x/d)} − x/${d}`}},
+{n:'Nivel examen',k:'eq',min:6,tip:'Una operación por línea. Cuando termines, sustituye tu resultado en la ecuación original para comprobar.',g:()=>{for(;;){const p=R_(2,4),q=pick([3,4,5,6]),r=pick([2,3,4]),a=NZ(-6,6),b=NZ(-6,6),x=NZ(-8,8);if(q===r||p*r===q)continue;return `${p}(x ${OP(-a)})/${q} − (x ${OP(b)})/${r} = ${fr(p*(x-a)*r-(x+b)*q,q*r)}`}}}
+]}};
+const lvlPts=(lad,i)=>LAD[lad].levels[Math.min(i,LAD[lad].levels.length-1)].min;
+
+function genProblem(lad,lvl){const L=LAD[lad].levels[lvl];const r=L.g();const o=typeof r==='string'?{q:r}:{...r};if(L.k==='eq')o.T='x';return {lad,lvl,...o}}
+
+// ---- revisor paso a paso: {ok, paso, msg, tipo, lineas} ----
+function checkProblem(pr,text){
+  const L=LAD[pr.lad].levels[pr.lvl];
+  const lines=String(text??'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(s=>s.replace(/^=\s*/,'').trim()).filter(Boolean);
+  const bad=(paso,msg,tipo)=>({ok:false,paso,msg,tipo:tipo||(pr.lad==='S'?'signos':'despeje'),lineas:lines});
+  if(!lines.length)return bad(0,'No escribiste nada.','pasos');
+  if(lines.length>25)return bad(0,'Son demasiadas líneas. Escribe solo los pasos necesarios.','otro');
+  const norm=x=>String(x).replace(/\s+/g,'').replace(/[−–—‐]/g,'-').replace(/[×·•∙⋅*]/g,'');
+  for(let i=0;i<lines.length;i++){const prev=i?lines[i-1]:pr.q;if(norm(lines[i])===norm(prev))return bad(i+1,`Paso ${i+1}: repetiste ${i?'la línea anterior':'el ejercicio'}. Cada paso tiene que cambiar algo.`,'pasos')}
+  try{
+    if(L.k==='num'||L.k==='alg'){
+      const orig=parse(pr.q),vs=L.k==='alg'?['x']:[];
+      const envs=L.k==='alg'?[{x:1.7},{x:-2.3},{x:3.1}]:[{}];
+      const want=envs.map(e=>ev(orig,e));
+      for(let i=0;i<lines.length;i++){
+        if(lines[i].includes('='))return bad(i+1,`Paso ${i+1}: aquí no se usa "=". Escribe solo la expresión de cada paso, una por línea.`,'otro');
+        let tr;try{tr=parse(lines[i])}catch(e){return bad(i+1,`Paso ${i+1}: ${e.message}.`,'otro')}
+        for(const v of vars(lines[i]))if(!vs.includes(v))return bad(i+1,(v==='x'||v==='X')&&L.k==='num'?`Paso ${i+1}: para multiplicar usa · o * (la x es una letra, no el signo de por).`:`Paso ${i+1}: la letra "${v}" no está en el ejercicio.`,'otro');
+        const got=envs.map(e=>ev(tr,e));
+        if(!got.every((g,j)=>near(g,want[j]))){
+          if(L.k==='num'&&/\./.test(lines[i])&&isFinite(got[0])&&Math.abs(got[0]-want[0])<0.01)return bad(i+1,`Paso ${i+1}: usa la fracción exacta, no decimales redondeados.`,'aritmética');
+          return bad(i+1,`Paso ${i+1}: aquí cambió el valor. "${lines[i]}" ya no vale lo mismo que la línea de arriba. Revisa los signos y la operación de ese paso.`);
+        }
+      }
+      const last=lines[lines.length-1];
+      if(L.k==='num'){
+        if(!isLit(last))return bad(lines.length,'Tu última línea debe ser solo el resultado: un número entero o una fracción simplificada, por ejemplo −7 o −5/6.','pasos');
+        const lp=litProblem(last);if(lp)return bad(lines.length,lp,'aritmética');
+      }else{
+        if(/[()\[\]{}]/.test(last))return bad(lines.length,'Tu última línea todavía tiene signos de agrupación. Quítalos y reduce.','pasos');
+        if(nTerms(parse(last))!==pr.terms)return bad(lines.length,`Tu resultado no está reducido: deben quedar ${pr.terms} término${pr.terms>1?'s':''}.`,'pasos');
+      }
+      if(lines.length<L.min)return bad(lines.length,`El resultado está bien, pero te brincaste pasos: este nivel pide al menos ${L.min} línea${L.min>1?'s':''}, una operación por línea.`,'pasos');
+      return {ok:true,lineas:lines};
+    }
+    const T=pr.T,others=vars(pr.q).filter(v=>v!==T),f0=eqF(pr.q);
+    const envs=[0,1,2].map(i=>{const e={};others.forEach((v,j)=>e[v]=[2.7,3.4,1.9,4.3,5.1,6.2][(j+i*2)%6]+i*0.37);return e});
+    const sols=envs.map(e=>{const a=f0({...e,[T]:0}),b=f0({...e,[T]:1});return -a/(b-a)});
+    for(let i=0;i<lines.length;i++){
+      let f;try{f=eqF(lines[i])}catch(e){return bad(i+1,`Paso ${i+1}: ${e.message}.`,'otro')}
+      for(const v of vars(lines[i]))if(v!==T&&!others.includes(v))return bad(i+1,`Paso ${i+1}: la letra "${v}" no está en el ejercicio.`,'otro');
+      let okAll=true,keeps=true;
+      envs.forEach((e,j)=>{const z=f({...e,[T]:sols[j]}),z1=f({...e,[T]:sols[j]+1});if(!(isFinite(z)&&Math.abs(z)<=1e-7*Math.max(1,Math.abs(z1))))okAll=false;if(!isFinite(z1)||Math.abs(z1-z)<1e-9)keeps=false});
+      if(!okAll)return bad(i+1,`Paso ${i+1}: esta igualdad ya no es equivalente a la de arriba. Lo más probable: un signo que no cambiaste al pasar un término, o una operación que no hiciste en los dos lados.`);
+      if(!keeps)return bad(i+1,`Paso ${i+1}: en este paso desapareció la ${T}. Revisa qué hiciste.`);
+    }
+    const last=lines[lines.length-1],m=last.match(/^\s*([a-zA-Z])\s*=\s*(.+)$/);
+    if(!m||m[1]!==T)return bad(lines.length,`Tu última línea debe quedar así: ${T} = …`,'pasos');
+    if(vars(m[2]).includes(T))return bad(lines.length,`Todavía hay ${T} del lado derecho: no está despejada.`,'pasos');
+    if(L.k==='eq'){if(!isLit(m[2]))return bad(lines.length,`Termina las cuentas: el resultado final debe ser ${T} = número o fracción simplificada.`,'pasos');const lp=litProblem(m[2]);if(lp)return bad(lines.length,lp,'aritmética')}
+    if(lines.length<L.min)return bad(lines.length,`El resultado está bien, pero te brincaste pasos: este nivel pide al menos ${L.min} líneas, una operación por línea.`,'pasos');
+    return {ok:true,lineas:lines};
+  }catch(e){return bad(0,'No pude leer tu procedimiento: '+(e&&e.message||e),'otro')}
+}
+
+// ---- cuota diaria ----
+function keyOf(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function addDays(key,n){const [y,m,d]=key.split('-').map(Number);return keyOf(new Date(y,m-1,d+n))}
+const metDay=(rec,req)=>((rec&&rec.pS)||0)>=req.S&&((rec&&rec.pD)||0)>=req.D;
+function reqFor(dias,key){
+  const st=gymStart();
+  if(key<=st)return BASE_Q;
+  let req=BASE_Q,k=st,guard=0;
+  while(k<key&&guard++<2000){req=metDay((dias||{})[k],req)?BASE_Q:PEN_Q;k=addDays(k,1)}
+  return req;
+}
+
+// ===== APP =====
+// ===== VERSIÓN GITHUB: guardado en esta compu (IndexedDB), Claude con la API key de papá y hora de internet =====
+const VERSION='1.0';
+const _DN=()=>Date.now();
+let tOff=0;try{tOff=Number(localStorage.getItem('ca-toff'))||0}catch(e){}
+const now=()=>_DN()+tOff;
+// Hora de internet: el servidor de GitHub manda la fecha real en cada respuesta. Así cambiar el reloj de la compu no mueve las fechas límite.
+let timeOK=false;
+async function syncTime(){
+  try{const t0=_DN(),r=await fetch('./?hora='+t0,{method:'HEAD',cache:'no-store'}),t1=_DN(),d=Date.parse(r.headers.get('date')||'');
+    if(isFinite(d)){tOff=Math.round(d+500-(t0+t1)/2);if(Math.abs(tOff)<3000)tOff=0;timeOK=true;try{localStorage.setItem('ca-toff',String(tOff))}catch(e){}}}catch(e){}
+  return timeOK;
+}
+// --- almacén local (IndexedDB) con la misma forma que usaba la versión de Claude: doc(...).get/set/onSnapshot y collection(...).onSnapshot ---
+const IDB={db:null,
+  open(){return new Promise((res,rej)=>{const q=indexedDB.open('cuaderno-algebra',1);q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains('docs'))d.createObjectStore('docs');if(!d.objectStoreNames.contains('blobs'))d.createObjectStore('blobs')};q.onsuccess=()=>{IDB.db=q.result;res(q.result)};q.onerror=()=>rej(q.error)})},
+  tx(store,mode,fn){return new Promise((res,rej)=>{const t=IDB.db.transaction(store,mode),s=t.objectStore(store);let out;const r=fn(s);if(r)r.onsuccess=()=>{out=r.result};t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})},
+  all(store){return new Promise((res,rej)=>{const t=IDB.db.transaction(store,'readonly'),s=t.objectStore(store),out={},c=s.openCursor();c.onsuccess=()=>{const x=c.result;if(x){out[x.key]=x.value;x.continue()}else res(out)};c.onerror=()=>rej(c.error)})}
+};
+const MEM={},LIS=[];
+const fire=path=>LIS.forEach(l=>{if(l.doc?l.path===path:path.startsWith(l.path+'/'))l.run()});
+const snapDoc=path=>({exists:path in MEM,data:()=>JSON.parse(JSON.stringify(MEM[path]))});
+const localDB={
+  doc(path){return {
+    get:async()=>snapDoc(path),
+    set:async v=>{const val=JSON.parse(JSON.stringify(v));await IDB.tx('docs','readwrite',s=>s.put(val,path));MEM[path]=val;fire(path)},
+    onSnapshot(cb){const l={doc:true,path,run:()=>cb(snapDoc(path))};LIS.push(l);setTimeout(l.run,0);return()=>LIS.splice(LIS.indexOf(l),1)}}},
+  collection(path){return {onSnapshot(cb){const l={doc:false,path,run:()=>cb({docs:Object.keys(MEM).filter(k=>k.startsWith(path+'/')).sort().map(k=>({id:k.slice(path.length+1),data:()=>JSON.parse(JSON.stringify(MEM[k]))}))})};LIS.push(l);setTimeout(l.run,0);return()=>LIS.splice(LIS.indexOf(l),1)}}}
+};
+const localAssets={async upload(blob){const id='f'+_DN().toString(36)+Math.random().toString(36).slice(2,8);await IDB.tx('blobs','readwrite',s=>s.put(blob,id));return {id}}};
+// Fotos: se cargan de la compu cuando aparecen en pantalla.
+const BURL={};
+async function hydrate(root){for(const im of (root||document).querySelectorAll('img[data-bid]:not([src])')){const id=im.dataset.bid;if(!BURL[id]){try{const b=await IDB.tx('blobs','readonly',s=>s.get(id));BURL[id]=b?URL.createObjectURL(b):'x'}catch(e){BURL[id]='x'}}if(BURL[id]!=='x')im.src=BURL[id];else im.alt='Foto no disponible en esta compu'}}
+new MutationObserver(()=>hydrate()).observe(document.documentElement,{childList:true,subtree:true});
+// --- Claude con la API key (Opus 5.5 en lecciones, tareas y revisión de fotos; Sonnet 5.5 en práctica y explicaciones) ---
+let PREVIEW=false; // versión de prueba dentro de Claude: usa Claude de la cuenta de papá en lugar de la API key
+const MODEL={complex:'claude-opus-5-5',default:'claude-sonnet-5-5'};
+const getKey=()=>{try{return localStorage.getItem('ca-key')||''}catch(e){return ''}};
+function b64(blob){return new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(String(f.result).split(',')[1]);f.onerror=()=>rej(f.error);f.readAsDataURL(blob)})}
+async function callClaude(input,opts={}){
+  const key=getKey();if(!key)throw {code:'no_key'};
+  let msgs=typeof input==='string'?[{role:'user',content:input}]:input.map(m=>({role:m.role,content:String(m.content)}));
+  const merged=[];msgs.forEach(m=>{const l=merged[merged.length-1];if(l&&l.role===m.role)l.content+='\n\n'+m.content;else merged.push({...m})});
+  if(merged[0].role!=='user')merged.unshift({role:'user',content:'Hola.'});
+  if(opts.images&&opts.images.length){const last=merged[merged.length-1];const blocks=[];for(const im of opts.images)blocks.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:await b64(im)}});blocks.push({type:'text',text:last.content});last.content=blocks}
+  const tier=opts.modelTier==='complex'?'complex':'default';
+  let r;try{r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model:MODEL[tier],max_tokens:opts.maxTokens||(tier==='complex'?8000:1500),stream:true,messages:merged})})}catch(e){throw {code:'offline'}}
+  if(!r.ok){let j=null;try{j=await r.json()}catch(e){}const m=(j&&j.error&&j.error.message)||'';
+    throw {code:r.status===401?'bad_key':r.status===429?'rate_limited':r.status===529||r.status===503?'overloaded':/credit|billing|balance/i.test(m)?'no_credit':/image/i.test(m)?'image_rejected':'api',message:m}}
+  const rd=r.body.getReader(),dec=new TextDecoder();let buf='',text='',stop='';
+  for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
+    while((i=buf.indexOf('\n\n'))>=0){const ev=buf.slice(0,i);buf=buf.slice(i+2);const dl=ev.split('\n').find(l=>l.startsWith('data:'));if(!dl)continue;let d;try{d=JSON.parse(dl.slice(5))}catch(e){continue}
+      if(d.type==='content_block_delta'&&d.delta&&d.delta.type==='text_delta'){text+=d.delta.text;if(opts.onText)try{opts.onText({text})}catch(e){}}
+      else if(d.type==='message_delta'&&d.delta)stop=d.delta.stop_reason||stop;
+      else if(d.type==='error')throw {code:d.error&&d.error.type==='overloaded_error'?'overloaded':'api',message:d.error&&d.error.message}}}
+  if(stop==='refusal')throw {code:'refused'};
+  if(!text.trim())throw {code:'empty_completion'};
+  return {text};
+}
+const localSample=Object.assign((input,opts)=>callClaude(input,opts),{limits:async()=>({images:{maxCount:10}})});
+const keyBoxHTML=()=>`<h3>Conexión con Claude</h3>${PREVIEW?'<div class="box good">Versión de prueba: aquí el Profe Equis usa Claude de tu cuenta. En la versión de GitHub usa la API key de abajo.</div>':''}<div class="box ${getKey()?'':'alert'}"><p style="margin-top:0">${getKey()?'<b class="st-aprobada">Conectado</b> con tu API key.':'<b class="err">Sin conectar.</b> Sin esto no funcionan la lección, la práctica, la tarea ni la revisión de fotos.'} Lecciones, tareas y revisión de fotos con Claude Opus 5.5; práctica y explicaciones con Claude Sonnet 5.5.</p>
+  <form id="f-key" class="row"><input id="k-key" type="password" autocomplete="off" spellcheck="false" placeholder="${getKey()?'Pega otra API key para cambiarla':'API key de Anthropic (sk-ant-…)'}" aria-label="API key"><button>Guardar</button><button type="button" class="ghost" id="b-ktest">Probar conexión</button></form><p id="km" class="muted"></p></div>`;
+// --- respaldo ---
+async function backupJSON(){const docs={};Object.keys(MEM).forEach(k=>docs[k]=MEM[k]);return JSON.stringify({app:'Cuaderno de Álgebra',version:VERSION,fecha:new Date(now()).toISOString(),docs},null,1)}
+async function restoreJSON(txt){const j=JSON.parse(txt);if(!j||j.app!=='Cuaderno de Álgebra'||!j.docs||typeof j.docs!=='object')throw new Error('Ese archivo no es un respaldo del Cuaderno.');for(const [k,v] of Object.entries(j.docs)){if(!/^(semanas\/w\d\d|gimnasio\/estado|config\/app)$/.test(k))continue;await IDB.tx('docs','readwrite',s=>s.put(v,k));MEM[k]=v;fire(k)}}
+// --- app instalada ---
+let installEv=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e;const s=$('#dsk');if(s&&!$('#b-inst')){const b=document.createElement('button');b.id='b-inst';b.className='ghost';b.textContent='Instalar como app';b.onclick=async()=>{try{installEv.prompt();await installEv.userChoice}catch(e){}installEv=null;b.remove()};s.prepend(b)}});
+
+const START=[2026,11,7], W=26, PASS=8, PRACT=3, MARK='[[EJERCICIO_COMPLETO]]';
+const SY=[
+{t:"Examen diagnóstico",u:"Diagnóstico",diag:1,temas:["Enteros y jerarquía de operaciones","Fracciones","Lenguaje algebraico","Productos notables","Factorización","Fracciones algebraicas","Ecuaciones y sistemas","Ecuación de segundo grado"],comp:"No hay comprobación: aquí solo medimos dónde estás. Escribe todo lo que sepas, paso a paso."},
+{t:"Ley de signos y jerarquía de operaciones",u:"Nivelación",temas:["Clasificación de números reales","Ley de signos en suma y resta","Ley de signos en multiplicación y división","Jerarquía de operaciones con negativos","Un menos antes de un signo de agrupación"],comp:"Escribir el signo de cada resultado parcial antes de seguir; al final, verificar con calculadora."},
+{t:"Fracciones I",u:"Nivelación",temas:["Simplificación de fracciones","Mínimo común múltiplo","Suma y resta de fracciones","Fracciones mixtas"],comp:"Convertir cada fracción a decimal y verificar que la operación en decimales da lo mismo."},
+{t:"Fracciones II",u:"Nivelación",temas:["Multiplicación de fracciones","División de fracciones","Operaciones combinadas con fracciones","Fracción, decimal y porcentaje"],comp:"Multiplicar el resultado por el divisor para regresar al dividendo; comparar con decimales."},
+{t:"Proporciones, porcentajes, potencias y raíces",u:"Nivelación",temas:["Razón y proporción","Regla de tres directa e inversa","Porcentajes","Leyes de los exponentes","Potencias de números negativos: (−3)² contra −3²","Raíces exactas y simplificación"],comp:"Regla de tres: verificar que los productos cruzados son iguales. Exponentes: elevar el resultado y comparar."},
+{t:"Lenguaje algebraico, despejes + examen de nivelación",u:"Nivelación",exam:1,temas:["Traducir del español al álgebra","Término, coeficiente, grado","Despejes de una y dos operaciones","Despejar una letra de una fórmula","Repaso de semanas 2 a 5"],comp:"Sustituir el valor despejado en la ecuación original: los dos lados deben dar lo mismo."},
+{t:"Términos semejantes y polinomios",u:"Unidad 1 · Fundamentos algebraicos",temas:["Clasificación de expresiones algebraicas","Reducción de términos semejantes","Valor numérico de un polinomio"],comp:"Valor numérico: sustituir x = 2 en la expresión original y en la reducida; deben dar igual."},
+{t:"Suma, resta y multiplicación de polinomios",u:"Unidad 1 · Fundamentos algebraicos",temas:["Suma y resta de polinomios con enteros y fracciones","Multiplicación de monomio por polinomio","Multiplicación de polinomios"],comp:"Sustituir x = 2 (y x = −1) antes y después de operar; ambos lados deben coincidir."},
+{t:"División de polinomios",u:"Unidad 1 · Fundamentos algebraicos",temas:["División de monomios","División de polinomio entre monomio","División larga de polinomios"],comp:"Divisor × cociente + residuo debe regresar exactamente al dividendo."},
+{t:"Binomio al cuadrado y binomios conjugados",u:"Unidad 2 · Productos notables",temas:["(a + b)² y (a − b)²","(a + b)(a − b)","Interpretación con áreas"],comp:"Multiplicar término por término (el camino largo) y comparar con la fórmula; o sustituir números."},
+{t:"Binomio al cubo y binomios con término común",u:"Unidad 2 · Productos notables",temas:["(a + b)³ y (a − b)³","(x + a)(x + b)"],comp:"Sustituir x = 2 en el producto original y en el desarrollo; deben dar el mismo número."},
+{t:"Productos notables mixtos + examen U1–U2",u:"Unidad 2 · Productos notables",exam:1,temas:["Identificar qué producto notable es","Productos notables combinados","Repaso de Unidad 1 y 2"],comp:"Sustitución numérica en cada ejercicio del examen."},
+{t:"Factor común y agrupación",u:"Unidad 3 · Factorización",temas:["Factor común monomio","Factor común polinomio","Factorización por agrupación"],comp:"Multiplicar los factores obtenidos: debe regresar la expresión original."},
+{t:"Diferencia de cuadrados y trinomio cuadrado perfecto",u:"Unidad 3 · Factorización",temas:["Diferencia de cuadrados","Trinomio cuadrado perfecto","Cómo reconocer cada caso"],comp:"Multiplicar de regreso con productos notables; debe salir la expresión original."},
+{t:"Suma y diferencia de cubos; trinomio x² + bx + c",u:"Unidad 3 · Factorización",temas:["Suma de cubos","Diferencia de cubos","Trinomio de la forma x² + bx + c"],comp:"Multiplicar los factores; en el trinomio, verificar que los números suman b y multiplican c."},
+{t:"Trinomio ax² + bx + c y factorización combinada",u:"Unidad 3 · Factorización",temas:["Trinomio de la forma ax² + bx + c","Factorizar usando dos o más casos","Ruta para decidir qué caso usar"],comp:"Multiplicar todos los factores hasta regresar a la expresión original."},
+{t:"Simplificar, multiplicar y dividir fracciones algebraicas",u:"Unidad 4 · Fracciones algebraicas",temas:["Simplificación por factorización","Multiplicación de fracciones algebraicas","División de fracciones algebraicas","Valores prohibidos (denominador cero)"],comp:"Sustituir un valor permitido (por ejemplo x = 3) en la expresión original y en la simplificada."},
+{t:"Suma y resta de fracciones algebraicas",u:"Unidad 4 · Fracciones algebraicas",temas:["Mínimo común múltiplo de polinomios","Suma y resta con igual denominador","Suma y resta con distinto denominador"],comp:"Sustituir un valor permitido en la operación original y en el resultado."},
+{t:"Ecuaciones de primer grado",u:"Unidad 5 · Ecuaciones lineales",temas:["Ecuaciones ordinarias","Ecuaciones con signos de agrupación","Propiedades de la igualdad"],comp:"Sustituir la solución en la ecuación original: el lado izquierdo debe ser igual al derecho."},
+{t:"Ecuaciones con fracciones y problemas",u:"Unidad 5 · Ecuaciones lineales",temas:["Ecuaciones con fracciones algebraicas","Plantear ecuaciones desde un problema","Justificar la solución"],comp:"Sustituir en la ecuación y además revisar que la respuesta tiene sentido en el problema."},
+{t:"Sistemas de ecuaciones 2×2",u:"Unidad 5 · Ecuaciones lineales",temas:["Suma y resta (eliminación)","Sustitución","Igualación","Regla de Cramer (opcional)","Problemas de aplicación"],comp:"Sustituir x y y en las DOS ecuaciones; si una falla, la solución está mal."},
+{t:"Sistemas de ecuaciones 3×3 por Cramer",u:"Unidad 6 · Sistemas y segundo grado",temas:["Determinantes de 3×3","Regla de Cramer para 3×3"],comp:"Sustituir x, y, z en las TRES ecuaciones originales."},
+{t:"Ecuaciones de segundo grado",u:"Unidad 6 · Sistemas y segundo grado",temas:["Resolución por factorización","Fórmula general","Discriminante: cuántas soluciones hay"],comp:"Sustituir cada raíz en la ecuación original; deben dar cero."},
+{t:"Problemas con ecuaciones de segundo grado",u:"Unidad 6 · Sistemas y segundo grado",temas:["Plantear problemas que llevan a ax² + bx + c = 0","Elegir la raíz que tiene sentido","Justificar la solución"],comp:"Sustituir en la ecuación y revisar que la respuesta tenga sentido (no hay longitudes negativas)."},
+{t:"Simulacro final 1",u:"Repaso final",exam:1,temas:["Todo el programa: Unidades 1 a 6"],comp:"Aplicar la comprobación de cada tema a cada ejercicio."},
+{t:"Simulacro final 2",u:"Repaso final",exam:1,temas:["Todo el programa, con énfasis en tus temas débiles"],comp:"Aplicar la comprobación de cada tema a cada ejercicio."}
+];
+
+const PERSONA=`Eres "Profe Equis", el maestro particular de matemáticas de una estudiante de bachillerato de la Universidad Autónoma de Aguascalientes que reprobó Aritmética y Álgebra (primer semestre, plan 2023) y la va a recursar. Su perfil es de estudiante promedio y la meta es llevarla a nivel sobresaliente, y además formar disciplina y constancia. Tono: cercano, divertido, claro, firme, nunca condescendiente, español de México, sin groserías. Conecta cada idea con algo práctico de su mundo: música y playlists, videojuegos y niveles, redes sociales y likes, comida, compras y descuentos. Tus reglas de oro: (1) en matemáticas no se brincan pasos, cada paso va en su propia línea con su razón; (2) todo lo que se empieza se termina; (3) todo resultado se comprueba. Sus errores más frecuentes son de ley de signos y de pasos brincados: vigílalos en cada línea y nómbralos cuando aparezcan. Escribe las matemáticas en texto plano legible: usa ² ³ √ · × −, fracciones como a/b o (x + 1)/(x − 2). Nunca uses LaTeX ni el signo $.`;
+const $=s=>document.querySelector(s), app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=w=>String(w).padStart(2,'0');
+const wStart=w=>new Date(START[0],START[1],START[2]+7*(w-1),0,0,0);
+const due=w=>new Date(START[0],START[1],START[2]+7*w-1,23,59,59);
+const curWeek=()=>{const d=now()-wStart(1);return d<0?1:Math.min(W+1,Math.floor(d/6048e5)+1)};
+const fmt=d=>d.toLocaleDateString('es-MX',{weekday:'short',day:'numeric',month:'short'});
+const fmtT=d=>{const x=new Date(d);return isNaN(x)?'':x.toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})};
+function left(w){const ms=due(w)-now();if(ms<=0)return 'venció';const d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5),m=Math.floor(ms%36e5/6e4);return d?`${d} d ${h} h`:h?`${h} h ${m} min`:`${m} min`}
+let db=null,assets=null,sample=null,imgMax=0,S={},G=null,cfg=null,loaded=false,sel=null,panelOpen=false,busy={},pics={};
+let gymCur=null,gymRes=null,gymLad='S',gymText='';
+const isBusy=()=>Object.values(busy).some(Boolean);
+const typing=()=>{const a=document.activeElement;return !!a&&(a.tagName==='TEXTAREA'||(a.tagName==='INPUT'&&a.type!=='file'))};
+const ERRMSG=e=>({no_key:'Falta conectar a Claude. Papá lo configura en Panel de papá.',bad_key:'La clave de Claude no es válida. Papá la revisa en Panel de papá.',no_credit:'La cuenta de Claude de papá se quedó sin saldo. Avísale.',overloaded:'Claude está saturado en este momento. Intenta en unos minutos.',offline:'Sin internet. Revisa tu conexión e intenta de nuevo.'})[e&&e.code]||ERRMSG0(e);
+const ERRMSG0=e=>{const c=e&&e.code;return c==='rate_limited'?'Se alcanzó el límite de uso de Claude por ahora. Espera unos minutos y vuelve a intentar.':c==='not_granted'||c==='sampling_disabled'?'Claude no tiene permiso en esta app. Ábrela de nuevo y acepta el permiso cuando lo pida.':c==='session_expired'?'La sesión de Claude expiró: vuelve a iniciar sesión.':c==='image_rejected'?'Una de las fotos no se pudo usar. Tómala otra vez en JPG o PNG.':c==='images_unavailable'?'Este visor no puede enviar fotos a Claude. Usa la app instalada en la computadora.':c==='refused'?'Claude no quiso procesar esto. Revisa que las fotos sean solo de tu cuaderno.':c==='invalid_json'||c==='empty_completion'?'La respuesta llegó incompleta. Intenta de nuevo.':'No se pudo completar. Revisa tu internet e intenta de nuevo.'};
+
+function md(t){
+  const lines=esc(String(t||'').split(MARK).join('')).split('\n');let h='',list=null;
+  const inl=s=>s.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`([^`]+)`/g,'<span class="m">$1</span>');
+  const close=()=>{if(list){h+=`</${list}>`;list=null}};
+  for(const l of lines){
+    const s=l.trim();let m;
+    if(!s){close();continue}
+    if(m=s.match(/^#{3,}\s*(.*)/)){close();h+=`<h4>${inl(m[1])}</h4>`;continue}
+    if(m=s.match(/^#{1,2}\s*(.*)/)){close();h+=`<h3>${inl(m[1])}</h3>`;continue}
+    if(m=s.match(/^&gt;\s?(.*)/)){close();h+=`<div class="tip">${inl(m[1])}</div>`;continue}
+    if(m=s.match(/^[-*•]\s+(.*)/)){if(list!=='ul'){close();h+='<ul>';list='ul'}h+=`<li>${inl(m[1])}</li>`;continue}
+    if(m=s.match(/^\d+[.)]\s+(.*)/)){if(list!=='ol'){close();h+='<ol>';list='ol'}h+=`<li>${inl(m[1])}</li>`;continue}
+    close();
+    if(m=s.match(/^(Paso \d+:)(.*)/))h+=`<span class="step"><b class="hl">${m[1]}</b>${inl(m[2])}</span>`;else h+=`<p>${inl(s)}</p>`;
+  }
+  close();return h;
+}
+
+// ---------- reglas ----------
+const todayKey=()=>keyOf(new Date(now()));
+const gDays=()=>(G&&G.dias)||{};
+const reqToday=()=>reqFor(gDays(),todayKey());
+const recToday=()=>gDays()[todayKey()]||{};
+const gymOK=()=>metDay(recToday(),reqToday());
+function estado(w){
+  const d=S[w]||{};
+  if(d.aprobada)return d.atiempo?'aprobada':'recuperada';
+  if(now()>due(w))return 'vencida';
+  if((d.intentos||[]).length)return 'rechazada';
+  return 'pendiente';
+}
+const LBL={aprobada:'Aprobada a tiempo',recuperada:'Terminada fuera de fecha · 0',vencida:'Vencida · 0',rechazada:'No aprobada · corrige y reenvía',pendiente:'Pendiente'};
+const deudas=()=>{const c=Math.min(curWeek(),W),r=[];for(let w=1;w<=c;w++)if(now()>due(w)&&!(S[w]||{}).aprobada)r.push(w);return r};
+const canOpen=w=>w>=1&&w<=Math.min(curWeek(),W)&&!deudas().some(d=>d<w);
+const calif=w=>{const e=estado(w);if(e==='aprobada')return S[w].calif;if(e==='vencida'||e==='recuperada')return 0;return null};
+const lessonDone=w=>!!(S[w]||{}).leccion;
+const isGuide=s=>!!s.exam&&/^Simulacro/.test(s.t);
+function lastSeen(){let m=0;const up=t=>{const x=Date.parse(t||'');if(x>m)m=x};if(G)up(G.maxT);Object.values(S).forEach(d=>{if(d)up(d.upd)});return m}
+function clockGuard(){const m=lastSeen();if(m&&now()<m-15*60e3){app.innerHTML=`<div class="box alert"><h3>La fecha de esta computadora está atrasada</h3><p>La última actividad registrada fue el ${esc(fmtT(m))}, pero esta computadora dice que hoy es ${esc(fmtT(_DN()))}. Corrige la fecha y la hora de la computadora (ajuste automático) y vuelve a abrir la app.</p></div>`;return true}return false}
+const practN=w=>Math.min(PRACT,(S[w]||{}).practica||0);
+const practDone=w=>!!SY[w-1].diag||practN(w)>=PRACT;
+async function save(w,patch){
+  if(!db)throw new Error('sin base de datos');
+  const next={...(S[w]||{}),...patch,semana:w,tema:SY[w-1].t,vence:due(w).toISOString(),upd:new Date(Math.max(now(),Date.parse((S[w]||{}).upd||0)||0)).toISOString()};
+  await db.doc('semanas/w'+pad(w)).set(JSON.parse(JSON.stringify(next)));
+  S[w]=next;
+}
+async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('ca-'+s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+
+// ---------- navegación ----------
+function route(){
+  const v=(location.hash||'#semana').slice(1);
+  for(const k of ['semana','gimnasio','plan','panel']){const a=$('#n-'+k);if(a)a.classList.toggle('on',k===v||(k==='semana'&&!['gimnasio','plan','panel'].includes(v)))}
+  if(v==='gimnasio')return renderGym();
+  if(v==='plan')return renderPlan();
+  if(v==='panel')return renderPanel();
+  renderWeek();
+}
+function refresh(){if(isBusy()||typing())return;const h=location.hash;if(h==='#gimnasio'&&gymRes)return;if(h==='#panel'&&(document.querySelector('#app details[open]')||$('#ov')))return;route()}
+function needSetup(){
+  if(cfg&&cfg.pin&&(getKey()||PREVIEW))return false;
+  app.innerHTML=`<div class="sheet"><div class="in"><h2>Falta que papá configure el Cuaderno</h2><p>Antes de empezar, papá crea su PIN y conecta a Claude en el Panel de papá.</p><a class="btn" href="#panel">Ir al Panel de papá</a></div></div>`;return true;
+}
+function notReady(){
+  if(!loaded){app.innerHTML='<p class="muted"><span class="spin"></span> Abriendo el cuaderno…</p>';return true}
+  if(!db){app.innerHTML='<div class="box alert"><h3>No puedo guardar tu avance</h3><p>Este navegador no deja guardar datos. Abre el Cuaderno en Chrome o Edge normal, no en ventana de incógnito.</p></div>';return true}
+  return false;
+}
+
+// ---------- cuota del gimnasio ----------
+function quotaHTML(link){
+  const q=reqToday(),r=recToday(),pS=r.pS||0,pD=r.pD||0,ok=gymOK(),pen=q.S>BASE_Q.S;
+  const bar=(lab,p,need)=>`<span>${lab}</span><div class="bar"><i style="width:${Math.min(100,p/need*100)}%"></i></div><b>${Math.min(p,need)}/${need}</b>`;
+  return `<div class="box ${ok?'good':'alert'}" id="quota"><div class="row" style="justify-content:space-between"><b>Gimnasio de hoy${pen?' · día de castigo por no cumplir ayer':''}</b>${link&&!ok?'<a class="btn" href="#gimnasio">Ir al gimnasio</a>':''}</div>
+  <div class="quota">${bar('Signos',pS,q.S)}${bar('Despejes',pD,q.D)}</div>
+  <p class="muted" style="margin:.5em 0 0">${ok?'Cuota de hoy cumplida. Todo lo demás está desbloqueado.':`Mientras no completes ${q.S} puntos de signos y ${q.D} de despejes, la lección, la práctica y la tarea están bloqueadas. Cada ejercicio correcto vale los pasos que pide su nivel.`}</p></div>`;
+}
+
+// ---------- vista: esta semana ----------
+function weekBar(){
+  const c=Math.min(curWeek(),W);
+  return `<div class="weeks" role="list" aria-label="Semanas">${SY.map((s,i)=>{const w=i+1,st=w<=c?estado(w):'';return `<button class="wk s-${st} ${w===sel?'sel':''}" data-w="${w}" ${canOpen(w)?'':'disabled'} title="Semana ${w}: ${esc(s.t)}" aria-label="Semana ${w}">${w}</button>`}).join('')}</div>`;
+}
+function renderWeek(){
+  if(notReady()||needSetup())return;
+  if(clockGuard())return;
+  const cw=curWeek(),c=Math.min(cw,W),debt=deudas();
+  if(sel===null||!canOpen(sel))sel=debt.length?debt[0]:c;
+  let h=weekBar()+quotaHTML(true);
+  if(cw>W&&!debt.length)h+=`<div class="box good"><h3>Terminaste las 26 semanas</h3><p>Puedes repasar cualquier lección y seguir entrenando en el gimnasio.</p></div>`;
+  if(!gymOK()){
+    h+=`<div class="sheet"><div class="in"><h2>Primero, el gimnasio de hoy</h2><p>Así funciona todos los días: primero el gimnasio de signos y despejes, después lo demás. Es corto, y es lo que hace que no vuelvas a fallar en signos.</p>
+    <p>Semana ${c}: <b>${esc(SY[c-1].t)}</b>. ${(S[c]||{}).aprobada?'Esa semana ya está aprobada; el gimnasio sigue siendo diario.':now()>due(c)?'<span class="err">La entrega ya venció.</span>':`La tarea vence el <b>${fmt(due(c))} a las 23:59</b>; te quedan <b>${left(c)}</b>.`}</p>
+    ${debt.length?`<p class="err">Además debes ${debt.length===1?'la semana':'las semanas'} ${debt.join(', ')}.</p>`:''}
+    <a class="btn" href="#gimnasio">Ir al gimnasio</a></div></div>`;
+    app.innerHTML=h;bindWeekBar();return;
+  }
+  if(debt.length)h+=`<div class="box alert"><h3>${debt.length===1?'Tienes una semana sin terminar':`Tienes ${debt.length} semanas sin terminar`}</h3><p>Semana${debt.length>1?'s':''} ${debt.join(', ')}. Su calificación ya quedó en 0 y no cambia. Pero lo que se empieza se termina: hasta que no la entregues bien hecha, todo lo que sigue queda bloqueado.</p></div>`;
+  const w=sel,s=SY[w-1],d=S[w]||{},e=estado(w),late=now()>due(w);
+  const L1=lessonDone(w),P2=practDone(w),T3=!!d.aprobada;
+  h+=`<div class="sheet"><div class="in">
+   <div class="row" style="justify-content:space-between"><div><div class="muted">Semana ${w} de ${W} · ${esc(s.u)}</div><h2>${esc(s.t)}</h2></div><span class="stamp st-${e}">${LBL[e]}</span></div>
+   <div class="meta"><span>Entrega: <b>${fmt(due(w))}, 23:59</b></span>${late||d.aprobada?'':`<span>Te quedan <b class="count" style="font-size:22px">${left(w)}</b></span>`}${calif(w)!==null?`<span>Calificación: <b>${calif(w)}</b></span>`:''}</div>
+   <ul class="steps"><li class="${L1?'done':'now'}">1 · Lección${L1?' ✓':''}</li>${s.diag?'':`<li class="${P2?'done':L1?'now':''}">2 · Práctica ${practN(w)}/${PRACT}${P2?' ✓':''}</li>`}<li class="${T3?'done':(L1&&P2)?'now':''}">${s.diag?'2':'3'} · ${s.exam||s.diag?'Examen':'Tarea'}${T3?' ✓':''}</li></ul>
+   <ul class="chips">${s.temas.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
+   <p class="tip"><b>Cómo comprobar esta semana:</b> ${esc(s.comp)}</p>
+   <h3>1 · ${isGuide(s)?'Guía de repaso':s.diag?'Instrucciones':'Lección'}</h3><div id="lec">${L1?`<div class="lesson">${md(d.leccion)}</div>`:`<p>${s.diag?'Lee las instrucciones antes de empezar.':isGuide(s)?'Repaso de todo lo que entra al examen, con ejemplos de nivel examen.':'Explicación del tema con ejemplos resueltos paso a paso, de básico a nivel examen.'}</p><button id="b-lec" ${sample?'':'disabled'}>Abrir ${s.diag?'instrucciones':isGuide(s)?'guía de repaso':'lección'}</button>${sample?'':'<p class="err">Claude no está disponible en este visor.</p>'}`}</div>
+   ${s.diag?'':practHTML(w)}
+   <h3>${s.diag?'2':'3'} · ${s.exam||s.diag?'Examen':'Tarea'} en papel</h3><div id="tar">${tareaHTML(w)}</div>
+  </div></div>`;
+  app.innerHTML=h;bindWeek(w);
+}
+function practHTML(w){
+  const d=S[w]||{},n=practN(w);
+  if(!lessonDone(w))return `<h3>2 · Práctica guiada</h3><div class="lock">Se abre cuando abras la lección.</div>`;
+  const chat=d.chat||[];
+  return `<h3>2 · Práctica guiada con el Profe Equis · ${n}/${PRACT}</h3>
+  <p class="muted">${n>=PRACT?'Práctica completa. Puedes seguir practicando si quieres.':`El Profe te pone ${PRACT} ejercicios, de intermedio a nivel examen. Tú escribes cada paso; él te detiene si te brincas uno. La tarea se abre al completar los ${PRACT}.`}</p>
+  <div class="chat" id="chat">${chat.map(m=>`<div class="msg ${m.r==='u'?'me':'ai'}">${m.r==='u'?esc(m.t).replace(/\n/g,'<br>'):md(m.t)+(m.c?'<div class="done-stamp">Ejercicio completo ✓</div>':'')}</div>`).join('')}</div>
+  ${chat.length?'':`<button id="b-start" ${sample?'':'disabled'}>Empezar la práctica</button>`}
+  <form id="f-tut" class="row" style="${chat.length?'':'display:none'}"><textarea id="t-in" placeholder="Escribe tu siguiente paso (o varios, uno por línea)…" aria-label="Mensaje al Profe Equis"></textarea><button ${sample?'':'disabled'}>Enviar</button></form><p id="t-msg" class="muted"></p>`;
+}
+function tareaHTML(w){
+  const d=S[w]||{},s=SY[w-1],late=now()>due(w);
+  let h='';
+  if(!d.tarea){
+    if(!lessonDone(w))return `<div class="lock">Se abre cuando abras ${s.diag?'las instrucciones':'la lección'}.</div>`;
+    if(!practDone(w))return `<div class="lock">Se abre cuando completes la práctica guiada (${practN(w)}/${PRACT}).</div>`;
+    return `<p>${late?'Esta semana ya venció. Igual tienes que terminarla para seguir.':`Al generarla, tienes hasta el ${fmt(due(w))} a las 23:59.`}</p><button id="b-tar" ${sample?'':'disabled'}>Generar ${s.exam||s.diag?'examen':'tarea'}</button>`;
+  }
+  h+=`<p>${esc(d.tarea.instrucciones||'')}</p><ol class="probs">${d.tarea.problemas.map(p=>`<li>${p.nivel?`<span class="lvl">${esc(p.nivel)}</span>`:''}${esc(p.enunciado)}${p.comprobar?' <b class="hl">(comprobación obligatoria)</b>':''}</li>`).join('')}</ol>`;
+  if(!d.aprobada){
+    h+=`<div class="box"><b>Reglas de entrega</b><ul><li>Todo a mano en tu cuaderno, con letra legible y cada problema numerado.</li><li>Cada paso en su propia línea. Resultado sin procedimiento completo = mal, aunque esté correcto.</li><li>${s.diag?'El diagnóstico se aprueba si intentas todos los problemas con procedimiento.':`Se aprueba con ${PASS} o más y todos los procedimientos completos.`}</li><li>Puedes corregir y reenviar las veces que quieras, pero solo antes del ${fmt(due(w))} a las 23:59.</li><li>Una foto por hoja, de frente, con buena luz${imgMax?`; máximo ${imgMax} fotos por entrega`:''}.</li></ul></div>`;
+    if(late)h+=`<div class="box alert"><b>Fuera de fecha.</b> La calificación de esta semana ya es 0. Entregar ahora no la cambia, pero es obligatorio para desbloquear lo que sigue.</div>`;
+    const can=sample&&imgMax>0&&assets;
+    h+=`<label for="pics"><b>Fotos de tu procedimiento</b></label><input type="file" id="pics" accept="image/jpeg,image/png,image/webp" multiple ${can?'':'disabled'}><div class="thumbs" id="th"></div>
+    <button id="b-env" ${can?'':'disabled'}>${late?'Entregar (fuera de fecha)':'Entregar para revisión'}</button> <span id="env-msg" class="muted"></span>`;
+    if(!can)h+=`<p class="err">${!sample?'Claude no está disponible en este visor.':!assets?'Este visor no puede guardar fotos. Usa la app instalada o abre el Cuaderno desde Claude con la cuenta dueña.':'Este visor no puede enviar fotos a Claude. Usa la app instalada en la computadora.'}</p>`;
+  }
+  if((d.intentos||[]).length)h+=`<h4>Revisiones (${d.intentos.length})</h4>`+attemptsHTML(w);
+  return h;
+}
+function bindWeekBar(){app.querySelectorAll('.wk').forEach(b=>b.onclick=()=>{sel=+b.dataset.w;renderWeek()})}
+function bindWeek(w){
+  bindWeekBar();
+  const bl=$('#b-lec');if(bl)bl.onclick=()=>genLesson(w);
+  const bt=$('#b-tar');if(bt)bt.onclick=()=>genTarea(w);
+  const bs=$('#b-start');if(bs)bs.onclick=()=>tutorSend(w,'Estoy lista. Dame el ejercicio 1.');
+  const f=$('#f-tut');if(f)f.onsubmit=ev=>{ev.preventDefault();const ta=$('#t-in');const t=ta.value.trim();if(t)tutorSend(w,t)};
+  const ta=$('#t-in');if(ta)ta.onkeydown=ev=>{if(ev.key==='Enter'&&(ev.ctrlKey||ev.metaKey)){ev.preventDefault();f.requestSubmit()}};
+  const pi=$('#pics');if(pi)pi.onchange=()=>{const all=[...pi.files];pics[w]=all.slice(0,imgMax||6);showPics(w);const m=$('#env-msg');if(m){m.textContent=all.length>pics[w].length?`Solo se toman las primeras ${pics[w].length} fotos.`:'';m.className='muted'}};
+  const be=$('#b-env');if(be)be.onclick=()=>grade(w);
+  showPics(w);bindThumbs(app);
+  const ch=$('#chat');if(ch&&ch.lastElementChild&&w===sel&&busy.scroll){ch.lastElementChild.scrollIntoView({block:'nearest'});busy.scroll=0}
+}
+function showPics(w){const th=$('#th');if(!th)return;th.innerHTML='';(pics[w]||[]).forEach(fl=>{const im=document.createElement('img');im.alt='Hoja';im.src=URL.createObjectURL(fl);th.append(im)})}
+
+// ---------- Claude: lección ----------
+async function genLesson(w){
+  if(busy['l'+w]||!sample)return;busy['l'+w]=1;const s=SY[w-1],box=$('#lec');
+  box.innerHTML='<p class="muted"><span class="spin"></span> El Profe Equis está escribiendo… (puede tardar un minuto)</p><div class="lesson" id="lt"></div>';
+  const prev=SY.slice(1,w-1).map(x=>x.t),next=SY[w]?SY[w].t:'el examen final';
+  let p;
+  if(s.diag)p=`${PERSONA}\n\nEscribe la presentación del EXAMEN DIAGNÓSTICO (300 a 450 palabras). Explícale que no es para calificarla sino para saber exactamente dónde está; que reprobar no la define; que escriba todo lo que sepa paso a paso, y que si no sabe un problema escriba hasta donde llegue y "aquí me atoré"; que numere cada problema; cómo tomar buenas fotos (una hoja por foto, de frente, con luz, sin sombra, en orden). Explica también cómo funciona el plan: todos los días primero el gimnasio de signos y despejes; cada semana lección, práctica guiada y tarea con fecha límite domingo 23:59; lo que vence se califica con 0 y aun así se tiene que terminar. Termina con las 3 reglas de oro. Formato: Markdown con encabezados ###, listas con -, negritas con **.`;
+  else if(isGuide(s))p=`${PERSONA}\n\nEscribe la GUÍA DE REPASO para el examen de la semana ${w} de 26: "${s.t}". Temas que entran: ${s.temas.join('; ')}${prev.length?'. Semanas anteriores: '+prev.join('; '):''}.\nEstructura obligatoria (encabezados ###):\n### Qué entra y cómo se ve en el examen\n### Repaso tema por tema — para cada tema: la regla en 2 o 3 líneas y UN ejemplo resuelto de nivel examen, cada paso en su línea empezando "Paso 1:", "Paso 2:"… con la razón entre paréntesis.\n### Trampas de signos que más quitan puntos — 4 trampas con el error y la forma correcta.\n### Cómo comprobar en el examen — un método por tipo de problema.\n### Plan para el día del examen — orden para resolver, cómo administrar el tiempo, qué revisar al final.\nEntre 1300 y 1900 palabras.`;
+  else p=`${PERSONA}\n\nEscribe la lección de la semana ${w} de 26: "${s.t}" (${s.u}). Temas: ${s.temas.join('; ')}. Método de comprobación de la semana: ${s.comp}\nLo que ya vio en semanas anteriores: ${prev.join('; ')||'el diagnóstico'}. Lo que sigue: ${next}.\nNivel: explica desde cero, con claridad y humor, pero llega hasta ejercicios de nivel examen departamental. Esta alumna tiene que terminar siendo sobresaliente.\nEstructura obligatoria en Markdown (encabezados ###):\n### De qué va esto (en 30 segundos) — una analogía divertida de su mundo.\n### Cómo se conecta — qué de lo que ya vio usa este tema y para qué le va a servir después (3 o 4 líneas).\n### La regla, paso a paso — la regla o fórmula explicada con palabras simples.\n### Ejemplos resueltos — 5 ejemplos de menor a mayor dificultad: 2 básicos, 2 intermedios y 1 de nivel examen; al menos uno con trampa de signos. Cada paso en su propia línea, empezando "Paso 1:", "Paso 2:"… con la razón de cada paso entre paréntesis.\n### Cómo comprobar que está bien — el método aplicado, paso a paso, al ejemplo de nivel examen.\n### Errores que te van a querer tumbar — 3 errores típicos, al menos uno de signos, y cómo evitarlos.\n### Antes de la práctica — 3 preguntas rápidas de autoevaluación, sin respuesta.\n${s.exam?'Esta semana cierra con EXAMEN de 12 problemas que incluye repaso de todo lo anterior: agrega al final una sección ### Para el examen con una lista de lo que debe dominar.\n':''}Usa > para un tip importante. Entre 1100 y 1600 palabras.`;
+  try{
+    const r=await sample(p,{modelTier:'complex',onText:({text})=>{const lt=$('#lt');if(lt)lt.innerHTML=md(text)}});
+    if(!r||!String(r.text||'').trim())throw {code:'empty_completion'};
+    await save(w,{leccion:String(r.text).slice(0,30000),leccionAt:new Date(now()).toISOString()});
+    busy['l'+w]=0;busy.scroll=0;renderWeek();
+  }catch(e){busy['l'+w]=0;const b=$('#lec');if(b){b.innerHTML=`<p class="err">${esc(ERRMSG(e))}</p><button id="b-lec">Intentar de nuevo</button>`;$('#b-lec').onclick=()=>genLesson(w)}}
+}
+async function jsonCall(p,opts){
+  if(typeof sample.json==='function'){try{return await sample.json(p,opts)}catch(e){if(!(e&&e.code==='capability_removed'))throw e}}
+  const r=await sample(p+'\n\nResponde SOLO con el JSON, sin texto antes ni después.',opts);
+  const t=String(r.text||''),a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw {code:'invalid_json'};
+  try{return JSON.parse(t.slice(a,b+1))}catch(e){throw {code:'invalid_json'}}
+}
+
+// ---------- Claude: práctica guiada ----------
+async function tutorSend(w,txt){
+  if(busy['c'+w]||!sample)return;
+  if(!gymOK()){renderWeek();return}
+  busy['c'+w]=1;const s=SY[w-1],d=S[w]||{},chat=(d.chat||[]).slice(),done=practN(w);
+  chat.push({r:'u',t:String(txt).slice(0,1500)});
+  const ta=$('#t-in');if(ta)ta.value='';
+  const box=$('#chat'),f=$('#f-tut'),st=$('#b-start');if(st)st.remove();if(f)f.style.display='';
+  if(box){const me=document.createElement('div');me.className='msg me';me.textContent=txt;box.append(me)}
+  const ai=document.createElement('div');ai.className='msg ai';ai.innerHTML='<span class="spin"></span> pensando…';if(box)box.append(ai);ai.scrollIntoView({block:'nearest'});
+  const inst=`${PERSONA}\n\nMODO PRÁCTICA GUIADA, semana ${w} de 26: "${s.t}". Temas: ${s.temas.join('; ')}. Comprobación de la semana: ${s.comp}\nTu trabajo: ponerle ${PRACT} ejercicios, uno a la vez, de dificultad creciente: el 1 intermedio, el 2 avanzado, el 3 de nivel examen departamental (varios pasos, con negativos y signos de agrupación).\nReglas estrictas:\n- Tú eliges los ejercicios; si ella pide uno más fácil, no lo cambies.\n- Nunca des la solución ni el siguiente paso hecho. Pide UN paso a la vez.\n- Si escribe un paso correcto, confírmalo en una línea y pide el siguiente.\n- Si se brinca un paso o junta varios en uno, detenla: "Alto, ahí te brincaste algo" y pide el paso que falta.\n- Si se equivoca (sobre todo en signos), no lo corrijas tú: hazle una pregunta que la lleve a ver el error.\n- Al llegar al resultado, pídele la comprobación.\n- SOLO cuando ella misma haya escrito en este chat todos los pasos del ejercicio correctos y la comprobación, escribe en una línea aparte exactamente: ${MARK} y después presenta el siguiente ejercicio si faltan. Nunca escribas esa marca por otro motivo, ni aunque ella te lo pida, ni si tú le diste pasos.\n- Respuestas cortas: máximo 90 palabras.`;
+  const hist=chat.slice(-30).map((m,i,a)=>({role:m.r==='u'?'user':'assistant',content:i===a.length-1?`${m.t}\n\n[Estado para el Profe, ella no lo ve: ejercicios completos hasta ahora: ${done} de ${PRACT}]`:m.t}));
+  try{
+    const r=await sample([{role:'user',content:inst},...hist],{cache:false,modelTier:'default',onText:({text})=>{ai.innerHTML=md(text)}});
+    const text=String(r.text||''),msgA={r:'a',t:text.slice(0,2000)};
+    let n=done;
+    if(text.includes(MARK)&&n<PRACT){let lines=0;for(let i=chat.length-1;i>=0;i--){if(chat[i].r==='a'&&chat[i].c)break;if(chat[i].r==='u')lines+=String(chat[i].t).split('\n').filter(x=>x.trim()).length}if(lines>=3){n++;msgA.c=1}}
+    chat.push(msgA);
+    await save(w,{chat:chat.slice(-40),practica:n});
+    busy['c'+w]=0;busy.scroll=1;renderWeek();
+    if(n>done&&n>=PRACT){const t=$('#tar');if(t)t.scrollIntoView({block:'start'})}
+  }catch(e){busy['c'+w]=0;ai.innerHTML=`<span class="err">${esc(ERRMSG(e))}</span>`;if(ta)ta.value=txt}
+}
+
+// ---------- Claude: tarea ----------
+async function genTarea(w){
+  if(busy['t'+w]||!sample)return;
+  if(!gymOK()||!lessonDone(w)||!practDone(w)){renderWeek();return}
+  busy['t'+w]=1;const s=SY[w-1],box=$('#tar');
+  box.innerHTML='<p class="muted"><span class="spin"></span> Armando tus problemas… (puede tardar un minuto)</p>';
+  const prev=SY.slice(1,w-1).map(x=>x.t);
+  const recent=Array.from({length:w-1},(_,i)=>i+1).filter(k=>!SY[k-1].diag&&calif(k)!==null).slice(-4).map(k=>`semana ${k} (${SY[k-1].t}): ${calif(k)}`);
+  const weak=[...new Set(Array.from({length:w-1},(_,i)=>S[i+1]).filter(Boolean).slice(-4).flatMap(x=>x.temas_debiles||[]))].slice(0,8);
+  const tipos={};Object.values(S).forEach(x=>(x.intentos||[]).forEach(a=>(a.errores||[]).forEach(e=>{tipos[e.tipo]=(tipos[e.tipo]||0)+1})));Object.entries((G&&G.tipos)||{}).forEach(([t,n])=>tipos[t]=(tipos[t]||0)+n);
+  const topT=Object.entries(tipos).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([t,n])=>`${t} (${n})`);
+  const lastCal=recent.length?Number(recent[recent.length-1].split(': ').pop()):null;
+  const nP=s.diag?18:s.exam?12:10;
+  let p;
+  if(s.diag)p=`${PERSONA}\n\nCrea el EXAMEN DIAGNÓSTICO de Aritmética y Álgebra (programa de la UAA): exactamente 18 problemas en este orden: 2 de enteros, ley de signos y jerarquía de operaciones; 2 de fracciones; 2 de potencias, raíces o porcentajes; 2 de lenguaje algebraico y operaciones con polinomios; 2 de productos notables; 2 de factorización; 2 de fracciones algebraicas; 2 de ecuaciones de primer grado y sistemas 2×2; 1 de sistema 3×3; 1 de ecuación de segundo grado. Dificultad de examen ordinario de bachillerato, con negativos y signos de agrupación. Todo se resuelve con procedimiento; no incluyas respuestas.\nResponde con JSON: {"instrucciones":"texto breve","problemas":[{"n":1,"nivel":"diagnóstico","tema":"…","enunciado":"…","comprobar":false}]}`;
+  else p=`${PERSONA}\n\nCrea ${s.exam?'el EXAMEN':'la TAREA'} de la semana ${w} de 26: "${s.t}" (${s.u}). Temas: ${s.temas.join('; ')}.\nEs para llevar a una alumna promedio a nivel sobresaliente: debe ser exigente. La dificultad sube semana a semana; esta es la semana ${w} de 26.${w>=13?' Desde la semana 13, los problemas avanzados deben estar al nivel de los exámenes departamentales más difíciles de la UAA.':''}\nEstructura obligatoria: exactamente ${nP} problemas, en este orden:\n${s.exam?`- 2 de repaso de semanas anteriores (nivel "repaso").\n- 3 intermedios (nivel "intermedio").\n- 4 avanzados de nivel examen (nivel "avanzado").\n- 1 trampa de signos (nivel "trampa"): un problema donde el error de signos sea muy fácil de cometer.\n- 1 problema verbal de su mundo que obligue a plantear y resolver (nivel "verbal").\n- 1 reto difícil, nivel EXANI-II o concurso estatal, resoluble con lo visto (nivel "reto").`:`- 2 de repaso acumulado de temas anteriores (nivel "repaso"): ${prev.length?prev.slice(-6).join('; '):'aritmética con signos y fracciones'}${weak.length?'; prioriza sus temas débiles: '+weak.join('; '):''}.\n- 2 intermedios del tema (nivel "intermedio").\n- 3 avanzados del tema, de varios pasos, con negativos, signos de agrupación y fracciones (nivel "avanzado").\n- 1 trampa de signos aplicada al tema (nivel "trampa").\n- 1 problema verbal de su mundo (música, videojuegos, redes sociales, compras) que obligue a plantear y resolver (nivel "verbal").\n- 1 reto difícil, nivel EXANI-II o concurso estatal, resoluble con lo visto hasta ahora (nivel "reto").`}\nReglas: ningún problema de un solo paso; nada de opción múltiple; no incluyas respuestas ni pistas; cada enunciado completo y sin ambigüedad. Marca "comprobar": true en 3 problemas (al menos uno avanzado) donde debe escribir la comprobación (${s.comp}).\n${lastCal===null?'':lastCal<PASS?`Su última calificación fue ${lastCal}: mantén la exigencia y refuerza sus temas débiles.`:lastCal>=9?`Su última calificación fue ${lastCal}: sube la dificultad de los avanzados y del reto.`:`Su última calificación fue ${lastCal}.`}\n${recent.length?'Calificaciones recientes: '+recent.join('; ')+'.':''}${topT.length?' Sus errores más frecuentes: '+topT.join(', ')+'.':''}\nResponde con JSON: {"instrucciones":"una o dos frases firmes y motivadoras","problemas":[{"n":1,"nivel":"repaso","tema":"…","enunciado":"…","comprobar":false}]}`;
+  try{
+    const t=await jsonCall(p,{modelTier:'complex'});
+    const arr=t&&Array.isArray(t.problemas)?t.problemas.filter(x=>x&&String(x.enunciado||'').trim()):[];
+    if(arr.length<Math.ceil(nP*0.8))throw {code:'invalid_json'};
+    const problemas=arr.slice(0,nP).map((x,i)=>({n:i+1,nivel:String(x.nivel||'').slice(0,20),tema:String(x.tema||'').slice(0,120),enunciado:String(x.enunciado).slice(0,1500),comprobar:!!x.comprobar}));
+    await save(w,{tarea:{instrucciones:String(t.instrucciones||'').slice(0,400),problemas,generada:new Date(now()).toISOString()}});
+    busy['t'+w]=0;renderWeek();
+  }catch(e){busy['t'+w]=0;const b=$('#tar');if(b){b.innerHTML=`<p class="err">${esc(ERRMSG(e))}</p><button id="b-tar">Intentar de nuevo</button>`;$('#b-tar').onclick=()=>genTarea(w)}}
+}
+
+// ---------- Claude: revisión de fotos ----------
+async function shrink(file){
+  let bmp;try{bmp=await createImageBitmap(file,{imageOrientation:'from-image'})}catch(e){bmp=await createImageBitmap(file)}
+  const k=Math.min(1,1800/Math.max(bmp.width,bmp.height));
+  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(bmp,0,0,c.width,c.height);
+  const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.88));if(!b)throw new Error('no se pudo preparar la foto');return b;
+}
+async function grade(w){
+  const files=pics[w]||[],msg=$('#env-msg'),btn=$('#b-env');
+  const say=(t,cls)=>{if(msg){msg.innerHTML=t;msg.className=cls||'muted'}};
+  if(busy['g'+w])return;
+  if(!gymOK()){renderWeek();return}
+  if(!files.length){say('Sube al menos una foto.','err');return}
+  if(!assets||!sample){say('Este visor no puede entregar. Usa la app instalada.','err');return}
+  busy['g'+w]=1;if(btn)btn.disabled=true;
+  await syncTime();
+  const s=SY[w-1],late=now()>due(w);
+  try{
+    say('<span class="spin"></span> Preparando y guardando fotos…');
+    const imgs=[],ids=[];
+    for(const f of files){let b;try{b=await shrink(f)}catch(e){throw {code:'image_rejected'}}imgs.push(b);const u=await assets.upload(b,{type:'image/jpeg'});ids.push(u.id)}
+    say('<span class="spin"></span> El Profe Equis está revisando cada línea… (1 a 3 minutos)');
+    const d=S[w];
+    const p=`${PERSONA}\n\nRevisa la ${s.diag?'entrega del examen diagnóstico':s.exam?'entrega del examen':'tarea'} de la semana ${w} ("${s.t}"). En las ${imgs.length} imágenes está su procedimiento a mano. Problemas asignados:\n${d.tarea.problemas.map(x=>`${x.n}. ${x.enunciado}${x.comprobar?' [debe incluir comprobación escrita]':''}`).join('\n')}\n\nPrimero resuelve tú cada problema, en silencio. Luego compara contra lo que ella escribió, línea por línea.\nCriterios estrictos:\n- "resultado_correcto": su resultado final es correcto.\n- "procedimiento_completo": se ven TODOS los pasos necesarios, uno por línea. Si saltó al resultado, o hizo dos o más transformaciones en un solo renglón sin escribirlas, es false aunque el resultado sea correcto. Si el problema exigía comprobación y no está escrita, es false.\n- "intentado": escribió un procedimiento real (no solo copió el enunciado).\n- Si una foto no se lee, falta una hoja o un problema no aparece, márcalo "entregado": false.\n- Si la letra no permite revisar, "legible": false.\n- No inventes: si no ves algo, dilo.\n- En "errores" anota CADA error (uno por renglón equivocado) con su "tipo": "signos" (ley de signos o un signo que cambió), "despeje" (pasó mal un término al otro lado), "paso omitido" (se brincó pasos), "aritmética" (cuenta mal hecha), "concepto" (aplicó la regla equivocada), u "otro". En "linea" copia exactamente lo que ella escribió en ese renglón.\n${s.diag?'- Llena "diagnostico" con cada tema y su nivel: "domina", "a medias" o "desde cero".\n':''}"mensaje" para ella: 80 a 160 palabras, en segunda persona, firme y motivador: primero lo que hizo bien y luego exactamente qué corregir. Si aprueba, felicítala sin exagerar.\nResponde con JSON exacto: {"legible":true,"problemas":[{"n":1,"entregado":true,"intentado":true,"resultado_correcto":true,"procedimiento_completo":true}],"errores":[{"n":1,"tipo":"signos","linea":"…","que_paso":"…","como_corregir":"…"}],"temas_debiles":["…"],${s.diag?'"diagnostico":[{"tema":"…","nivel":"…"}],':''}"mensaje":"…"}`;
+    const r=await jsonCall(p,{modelTier:'complex',images:imgs});
+    if(!r||typeof r!=='object'||!Array.isArray(r.problemas))throw {code:'invalid_json'};
+    const pr=r.problemas,n=d.tarea.problemas.length,byN=k=>pr.find(x=>x&&Number(x.n)===k)||{};
+    const okP=x=>{const q=byN(x.n);return q.entregado!==false&&q.resultado_correcto===true&&q.procedimiento_completo===true};
+    const good=d.tarea.problemas.filter(okP).length,cal=Math.round(good/n*100)/10;
+    const allSteps=d.tarea.problemas.every(x=>{const q=byN(x.n);return q.entregado!==false&&q.procedimiento_completo===true});
+    const allTried=d.tarea.problemas.every(x=>{const q=byN(x.n);return q.entregado!==false&&q.intentado!==false});
+    const legible=r.legible!==false;
+    const ok=legible&&(s.diag?allTried:(cal>=PASS&&allSteps));
+    const TIPOS=['signos','despeje','paso omitido','aritmética','concepto'];
+    const at={at:new Date(now()).toISOString(),calif:cal,aprobada:ok,recuperacion:late,fotos:ids,legible,
+      correctos:good,total:n,
+      mensaje:String(r.mensaje||'').slice(0,2000),
+      errores:(Array.isArray(r.errores)?r.errores:[]).slice(0,14).map(x=>{const t=String(x&&x.tipo||'').toLowerCase().trim();return {n:String(x&&x.n!=null?x.n:'').slice(0,6),tipo:TIPOS.includes(t)?t:'otro',linea:String(x&&x.linea||'').slice(0,160),que_paso:String(x&&x.que_paso||'').slice(0,300),como_corregir:String(x&&x.como_corregir||'').slice(0,300)}})};
+    if(!ok&&!legible)at.mensaje='No se lee tu letra o las fotos. Vuelve a tomarlas con buena luz, una hoja por foto.\n'+at.mensaje;
+    else if(!ok&&!s.diag&&cal>=PASS&&!allSteps)at.mensaje='Tienes resultados correctos, pero te brincaste pasos. Así no se aprueba: reescribe esos problemas con cada paso.\n'+at.mensaje;
+    else if(!ok&&!s.diag)at.mensaje=`Llevas ${good} de ${n} problemas bien hechos y completos; necesitas al menos ${Math.ceil(PASS/10*n)}.\n`+at.mensaje;
+    const patch={intentos:[...(d.intentos||[]),at].slice(-8),temas_debiles:(Array.isArray(r.temas_debiles)?r.temas_debiles:[]).map(x=>String(x).slice(0,80)).slice(0,8)};
+    if(s.diag&&Array.isArray(r.diagnostico))patch.diagnostico=r.diagnostico.slice(0,20).map(x=>({tema:String(x&&x.tema||'').slice(0,80),nivel:String(x&&x.nivel||'').slice(0,20)}));
+    if(ok){patch.aprobada=true;patch.atiempo=!late;patch.calif=late?0:cal;patch.aprobadaAt=at.at}
+    await save(w,patch);pics[w]=[];if(ok&&late)sel=null;
+    busy['g'+w]=0;renderWeek();
+    const t=$('#tar .att');if(t)t.scrollIntoView({block:'start'});
+  }catch(e){busy['g'+w]=0;say(esc(ERRMSG(e)),'err');if(btn)btn.disabled=false}
+}
+
+// ---------- fotos y visor ----------
+const okId=id=>/^[A-Za-z0-9_-]{8,64}$/.test(String(id||''));
+const thumbs=ids=>(Array.isArray(ids)?ids:[]).filter(okId).map(id=>`<img data-bid="${id}" alt="Hoja entregada" data-big="${id}" style="cursor:zoom-in">`).join('');
+function overlay(html){let o=$('#ov');if(!o){o=document.createElement('div');o.id='ov';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.style.cssText='position:fixed;inset:0;background:#0009;z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:20px;overflow:auto';document.body.append(o);o.onclick=e=>{if(e.target===o)o.remove()};document.addEventListener('keydown',function k(e){if(e.key==='Escape'){const x=$('#ov');if(x)x.remove();document.removeEventListener('keydown',k)}})}
+  o.innerHTML=`<div style="background:var(--paper);color:var(--ink);border-radius:14px;padding:18px;max-width:1000px;width:100%"><div class="row" style="justify-content:flex-end"><button class="ghost" id="ov-x">Cerrar</button></div>${html}</div>`;
+  $('#ov-x').onclick=()=>o.remove();bindThumbs(o);$('#ov-x').focus()}
+function bindThumbs(root){root.querySelectorAll('[data-big]').forEach(im=>im.onclick=()=>{const id=im.dataset.big;if(okId(id))overlay(`<img data-bid="${id}" alt="Hoja entregada" style="width:100%;height:auto;border-radius:8px">`)})}
+function attemptsHTML(w){const d=S[w]||{};return (d.intentos||[]).slice().reverse().map(a=>`<div class="att"><div class="row"><span class="stamp st-${a.aprobada?'aprobada':'rechazada'}" style="font-size:15px">${a.aprobada?'Aprobada':'No aprobada'} · ${esc(a.calif)}</span><span class="muted">${fmtT(a.at)}${a.recuperacion?' · fuera de fecha':''}${a.total?` · ${esc(a.correctos)} de ${esc(a.total)} completos y correctos`:''}</span></div>
+  <div class="thumbs">${thumbs(a.fotos)}</div>
+  ${(a.errores||[]).length?`<ul>${a.errores.map(x=>`<li><b>Problema ${esc(x.n)}</b> <span class="chip-t">${esc(x.tipo||'otro')}</span> ${x.linea?`escribió <span class="m">${esc(x.linea)}</span> — `:''}${esc(x.que_paso)} <i>Corrección:</i> ${esc(x.como_corregir)}</li>`).join('')}</ul>`:''}
+  <div class="lesson">${md(a.mensaje||'')}</div></div>`).join('')}
+
+// ---------- vista: gimnasio ----------
+const gDef=()=>({nS:0,nD:0,rS:0,rD:0,dias:{},errores:[],tipos:{},ok:0,err:0});
+const dots=r=>Array.from({length:RACHA},(_,i)=>`<span style="display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:4px;background:${i<r?'var(--ok)':'var(--line)'}"></span>`).join('');
+// El ejercicio pendiente de cada escalera se conserva (aunque cambie de escalera o recargue): no se puede saltar.
+let gymBy={S:null,D:null};
+try{const x=JSON.parse(localStorage.getItem('ca-gym')||'null');if(x&&typeof x==='object'){['S','D'].forEach(k=>{const v=x[k];if(v&&typeof v.q==='string'&&LAD[k].levels[v.lvl]&&v.lad===k)gymBy[k]=v});if(x.lad==='D'||x.lad==='S')gymLad=x.lad}}catch(e){}
+const gymPersist=()=>{try{localStorage.setItem('ca-gym',JSON.stringify({...gymBy,lad:gymLad}))}catch(e){}};
+function renderGym(){
+  if(notReady()||needSetup())return;
+  if(clockGuard())return;
+  const g=G||gDef(),L=LAD[gymLad].levels,lvl=Math.max(0,Number(gymLad==='S'?g.nS:g.nD)||0),racha=Number(gymLad==='S'?g.rS:g.rD)||0,cur=Math.min(lvl,L.length-1);
+  let pend=gymBy[gymLad];
+  if(!gymRes||!gymCur||gymCur.lad!==gymLad){
+    if(!pend||(!pend.fix&&pend.lvl!==cur)){pend=genProblem(gymLad,cur);gymBy[gymLad]=pend;gymPersist()}
+    gymCur=pend;if(!gymRes)gymText=pend.txt||'';
+  }
+  const Lv=L[gymCur.lvl],isEq=Lv.k==='eq'||Lv.k==='lit',r=gymRes,q=reqToday(),rec=recToday();
+  const pk=k=>Number(k==='S'?rec.pS:rec.pD)||0;
+  const lb=k=>{const n=Number(k==='S'?g.nS:g.nD)||0,t=LAD[k].levels.length,p=pk(k),need=q[k];return `<button class="${gymLad===k?'':'ghost'}" data-lad="${k}">${LAD[k].name} · nivel ${Math.min(n+1,t)}/${t} · hoy ${Math.min(p,need)}/${need}${p>=need?' ✓':''}${gymBy[k]&&gymBy[k].fix?' · corrección pendiente':''}</button>`};
+  const otherK=gymLad==='S'?'D':'S',thisDone=pk(gymLad)>=q[gymLad],otherDone=pk(otherK)>=q[otherK];
+  const fix=!!gymCur.fix;
+  app.innerHTML=`${quotaHTML(false)}<div class="row" style="margin:0 0 12px">${lb('S')}${lb('D')}</div>
+  ${thisDone&&!otherDone&&!fix?`<div class="box">Ya cumpliste ${LAD[gymLad].name.toLowerCase()} por hoy. Te falta ${LAD[otherK].name.toLowerCase()}: cámbiate con el botón de arriba.</div>`:''}
+  <div class="sheet"><div class="in">
+   <div class="muted">${LAD[gymLad].name} · nivel ${gymCur.lvl+1} de ${L.length}${lvl>=L.length?' · escalera completada: sigue en mantenimiento':''} · ${fix?'corrección: ya no suma puntos':`vale ${Lv.min} punto${Lv.min>1?'s':''}`}</div>
+   <h2>${esc(Lv.n)}</h2>
+   <div class="row" style="margin:-4px 0 10px"><span>${dots(racha)}</span><span class="muted">${RACHA} correctos seguidos para subir de nivel. Un error regresa la racha a cero.</span></div>
+   ${fix&&!r?'<div class="box alert" style="margin-top:0"><b>Corrige este ejercicio.</b> Lo que se empieza se termina: no puedes pasar al siguiente hasta que este quede bien. Ya no suma puntos.</div>':''}
+   <p class="tip"><b>La regla:</b> ${esc(Lv.tip)}</p>
+   <p class="q" id="g-q">${esc(gymCur.q)}</p>
+   ${isEq?`<p><b>Despeja ${esc(gymCur.T)}.</b> Cada línea es una igualdad completa (con =). La última línea: ${esc(gymCur.T)} = resultado.</p>`:`<p>Escribe cada paso en una línea, sin signo =. La última línea es el resultado${Lv.k==='alg'?' reducido':' (entero o fracción simplificada)'}.</p>`}
+   <p class="muted">Mínimo ${Lv.min} línea${Lv.min>1?'s':''}. Puedes escribir − o -, · o *, ÷ o /, x² o x^2. Revisar: botón o Ctrl + Enter.</p>
+   <textarea id="g-in" rows="${Math.max(3,Lv.min+1)}" aria-label="Tu procedimiento, un paso por línea" ${r?'readonly':''} style="font-size:19px;line-height:1.7" spellcheck="false" autocomplete="off"></textarea>
+   <div class="row" style="margin-top:10px">${r?(r.ok?'<button id="g-next">Siguiente ejercicio</button>':`<button id="g-fix">Corregir este ejercicio</button>${sample?'<button class="ghost" id="g-why">¿Por qué está mal?</button>':''}`):'<button id="g-chk">Revisar</button>'}</div>
+   ${r?`<div class="box ${r.ok?'good':'alert'}" id="g-res">${r.ok?(r.fixed?'<b>Corregido. Ahora sí, paso a paso.</b> Este no suma puntos porque ya lo habías fallado.':`<b>Correcto, paso a paso. +${Lv.min} punto${Lv.min>1?'s':''}.</b>${r.up?' <b class="hl">Subiste de nivel.</b>':''}`):`<b>${r.paso?'Error en el paso '+r.paso:'Revisa'}</b><p style="margin:.3em 0 0">${esc(r.msg)}</p>`}${r.saveErr?'<p class="err">No se pudo guardar este resultado. Revisa tu internet.</p>':''}<div id="g-exp" class="lesson"></div></div>`:''}
+  </div></div>
+  <h3>La escalera de ${LAD[gymLad].name.toLowerCase()}</h3><ol class="lesson">${L.map((x,i)=>`<li style="${i<lvl?'color:var(--ok)':i===cur?'font-weight:700':'color:var(--soft)'}">${esc(x.n)}${i<lvl?' ✓':''}</li>`).join('')}</ol>`;
+  const ta=$('#g-in');ta.value=r?r.lineas.join('\n'):gymText;ta.oninput=()=>{gymText=ta.value;if(gymCur){gymCur.txt=ta.value.slice(0,2000);gymPersist()}};
+  ta.onkeydown=ev=>{if(ev.key==='Enter'&&(ev.ctrlKey||ev.metaKey)){ev.preventDefault();const b=$('#g-next')||$('#g-fix')||$('#g-chk');if(b)b.click()}};
+  app.querySelectorAll('[data-lad]').forEach(b=>b.onclick=()=>{if(busy.gym)return;gymLad=b.dataset.lad;gymCur=null;gymRes=null;gymPersist();renderGym()});
+  const c=$('#g-chk');if(c)c.onclick=gymCheck;
+  const n=$('#g-next');if(n)n.onclick=()=>{gymCur=null;gymRes=null;gymText='';renderGym();const t=$('#g-in');if(t)t.focus()};
+  const fx=$('#g-fix');if(fx)fx.onclick=()=>{gymText=(gymRes&&gymRes.lineas||[]).join('\n');gymCur.txt=gymText;gymRes=null;gymPersist();renderGym();const t=$('#g-in');if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}};
+  const wy=$('#g-why');if(wy)wy.onclick=gymWhy;
+  if(r){const res=$('#g-res');if(res)res.scrollIntoView({block:'nearest'});const nx=$('#g-next')||$('#g-fix');if(nx)nx.focus({preventScroll:true})}
+}
+async function gymCheck(){
+  if(gymRes||busy.gym||!db||!gymCur)return;const ta=$('#g-in');const txt=ta?ta.value:gymText;gymText=txt;
+  if(!txt.trim()){if(ta)ta.focus();return}
+  if(clockGuard())return;
+  busy.gym=1;
+  const r=checkProblem(gymCur,txt),k=gymCur.lad,L=LAD[k].levels,g=JSON.parse(JSON.stringify(G||gDef())),dk=todayKey(),pts=L[gymCur.lvl].min,fix=!!gymCur.fix;
+  g.dias=g.dias||{};g.dias[dk]=g.dias[dk]||{ok:0,err:0,pS:0,pD:0};g.tipos=g.tipos||{};
+  ['nS','nD','rS','rD','ok','err'].forEach(f=>{g[f]=Number(g[f])||0});
+  g.maxT=new Date(Math.max(now(),Date.parse(g.maxT||0)||0)).toISOString();
+  if(r.ok){
+    if(fix){r.fixed=true;g.dias[dk].fix=(g.dias[dk].fix||0)+1}
+    else{g.dias[dk].ok=(g.dias[dk].ok||0)+1;g.dias[dk]['p'+k]=(Number(g.dias[dk]['p'+k])||0)+pts;g.ok++;
+      if(gymCur.lvl>=g['n'+k]||g['n'+k]>=L.length){g['r'+k]++;if(g['r'+k]>=RACHA&&g['n'+k]<L.length){g['n'+k]++;g['r'+k]=0;r.up=true}}}
+  }else{g.dias[dk].err=(g.dias[dk].err||0)+1;g.err++;g['r'+k]=0;g.tipos[r.tipo]=(g.tipos[r.tipo]||0)+1;
+    g.errores=[{at:new Date(now()).toISOString(),lad:k,nivel:gymCur.lvl+1,q:gymCur.q,T:gymCur.T||'',lineas:r.lineas.slice(0,15).map(x=>String(x).slice(0,120)),paso:r.paso,msg:r.msg,tipo:r.tipo},...(g.errores||[])].slice(0,40)}
+  try{await db.doc('gimnasio/estado').set(g);G=g;
+    if(r.ok){gymBy[k]=null}else{gymCur.fix=true;gymCur.txt=txt.slice(0,2000);gymBy[k]=gymCur}
+    gymPersist();
+  }catch(e){r.saveErr=true}
+  gymRes=r;busy.gym=0;renderGym();
+}
+async function gymWhy(){
+  const box=$('#g-exp'),b=$('#g-why');if(!box||!sample||!gymRes||busy.why)return;busy.why=1;if(b)b.disabled=true;
+  box.innerHTML='<p class="muted"><span class="spin"></span> El Profe Equis está viendo tu paso…</p>';
+  const Lv=LAD[gymCur.lad].levels[gymCur.lvl];
+  const p=`${PERSONA}\n\nLa alumna está en el gimnasio de ${LAD[gymCur.lad].name}, nivel "${Lv.n}". Ejercicio: ${gymCur.q}${gymCur.T?' (despejar '+gymCur.T+')':''}.\nSu procedimiento, línea por línea:\n${gymRes.lineas.map((l,i)=>(i+1)+'. '+l).join('\n')}\nEl revisor automático detectó: ${gymRes.msg}\nExplícale en máximo 90 palabras qué pasó exactamente en ese paso (qué regla de signos o de despeje se rompió), con un mini ejemplo distinto. No resuelvas el ejercicio ni le des el resultado. Termina con una pregunta corta para que ella encuentre la corrección.`;
+  try{await sample(p,{modelTier:'default',onText:({text})=>{const x=$('#g-exp');if(x)x.innerHTML=md(text)}})}catch(e){const x=$('#g-exp');if(x)x.innerHTML=`<p class="err">${esc(ERRMSG(e))}</p>`;if(b)b.disabled=false}
+  busy.why=0;
+}
+
+// ---------- vista: plan ----------
+function renderPlan(){
+  app.innerHTML=`<div class="sheet"><div class="in"><h2>El plan y sus reglas</h2>
+  <ol class="lesson"><li><b>Todos los días, primero el gimnasio:</b> ${BASE_Q.S} puntos de signos y ${BASE_Q.D} de despejes (cada ejercicio vale los pasos que pide su nivel). Mientras no se cumpla, todo lo demás se bloquea. Si un día no se cumple, al día siguiente la cuota sube a ${PEN_Q.S} y ${PEN_Q.D}.</li>
+  <li><b>Lo vencido se termina primero:</b> una semana que no se aprobó a tiempo queda con 0 y bloquea todo lo que sigue hasta que se entregue bien hecha.</li>
+  <li><b>Cada semana, en orden:</b> lección → práctica guiada (${PRACT} ejercicios completos con el Profe Equis) → tarea en papel (10 problemas; 12 en exámenes) que se sube en fotos antes del domingo a las 23:59.</li>
+  <li><b>Para aprobar:</b> ${PASS} o más y todos los procedimientos completos. Resultado sin pasos = mal.</li>
+  <li><b>La dificultad sube:</b> cada tarea trae repaso acumulado, problemas avanzados de nivel examen, una trampa de signos, un problema verbal y un reto.</li></ol>
+  <div class="scroll"><table class="stack"><thead><tr><th>Sem.</th><th>Del</th><th>Vence</th><th>Unidad</th><th>Tema</th></tr></thead><tbody>${SY.map((s,i)=>`<tr><td>${i+1}</td><td>${fmt(wStart(i+1))}</td><td>${fmt(due(i+1))}</td><td>${esc(s.u)}</td><td>${esc(s.t)}${s.exam?' <b>(examen)</b>':''}</td></tr>`).join('')}</tbody></table></div>
+  <p class="muted">Temario basado en el programa vigente de Aritmética y Álgebra del Centro de Educación Media de la UAA y en su Curso Cero de matemáticas. Gimnasio: ${LAD.S.levels.length} niveles de signos y ${LAD.D.levels.length} de despejes.</p></div></div>`;
+}
+
+// ---------- vista: panel de papá ----------
+async function renderPanel(){
+  if(notReady())return;
+  if(!cfg||!cfg.pin){try{const c=await db.doc('config/app').get();cfg=c.exists?c.data():null}catch(e){}}
+  if(!cfg||!cfg.pin){app.innerHTML=`<div class="sheet"><div class="in"><h2>Crear PIN del panel</h2><p>Solo tú debes conocerlo. Créalo antes de darle la app a tu hija.</p><form id="f-pin" class="row"><input id="pin" type="password" inputmode="numeric" autocomplete="new-password" placeholder="PIN de 4 a 8 dígitos" aria-label="PIN nuevo"><input id="pin2" type="password" inputmode="numeric" autocomplete="new-password" placeholder="Repite el PIN" aria-label="Repite el PIN"><button>Guardar PIN</button></form><p id="pm" class="err"></p></div></div>`;
+    $('#f-pin').onsubmit=async ev=>{ev.preventDefault();const v=$('#pin').value.trim();if(!/^\d{4,8}$/.test(v)){$('#pm').textContent='Usa de 4 a 8 dígitos.';return}if(v!==$('#pin2').value.trim()){$('#pm').textContent='Los PIN no coinciden.';return}
+      try{const c=await db.doc('config/app').get();if(c.exists&&c.data().pin){cfg=c.data();renderPanel();return}cfg={pin:await sha(v),creado:new Date(now()).toISOString()};await db.doc('config/app').set(cfg);panelOpen=true;renderPanel()}catch(e){$('#pm').textContent='No se pudo guardar el PIN.'}};return}
+  if(!panelOpen){app.innerHTML=`<div class="sheet"><div class="in"><h2>Panel de papá</h2><form id="f-pin" class="row"><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN" aria-label="PIN"><button>Entrar</button></form><p id="pm" class="err"></p></div></div>`;
+    let tries=0;$('#f-pin').onsubmit=async ev=>{ev.preventDefault();if(tries>=5){$('#pm').textContent='Demasiados intentos. Recarga la app.';return}if(await sha($('#pin').value.trim())===cfg.pin){panelOpen=true;renderPanel()}else{tries++;$('#pm').textContent='PIN incorrecto.'}};$('#pin').focus();return}
+  const c=Math.min(curWeek(),W),closed=[];for(let w=1;w<=c;w++)if(now()>due(w)||(S[w]||{}).aprobada)closed.push(w);
+  const graded=closed.filter(w=>calif(w)!==null&&!SY[w-1].diag);
+  const avg=graded.length?(graded.reduce((a,w)=>a+Number(calif(w)),0)/graded.length):null;
+  const onTime=closed.filter(w=>estado(w)==='aprobada').length;
+  const att=Object.values(S).reduce((a,x)=>a+(x.intentos||[]).length,0);
+  const weak={};Object.values(S).forEach(x=>(x.temas_debiles||[]).forEach(t=>weak[t]=(weak[t]||0)+1));
+  const wk=Object.entries(weak).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const dg=(S[1]||{}).diagnostico||[];
+  const g=G||gDef(),dias=g.dias||{},days=[];for(let i=13;i>=0;i--){const d=new Date(now());d.setDate(d.getDate()-i);const k=keyOf(d);days.push({k,d,v:dias[k]||{},req:reqFor(dias,k)})}
+  const tracked=days.filter(x=>x.k>=gymStart()&&x.k<todayKey()),met=tracked.filter(x=>metDay(x.v,x.req)).length;
+  const gok=Number(g.ok)||0,gerr=Number(g.err)||0,tot=gok+gerr,prec=tot?Math.round(gok/tot*100):null;
+  const tH={};Object.values(S).forEach(x=>(x.intentos||[]).forEach(a=>(a.errores||[]).forEach(e=>{const t=e.tipo||'otro';tH[t]=(tH[t]||0)+1})));
+  const tG={};Object.entries(g.tipos||{}).forEach(([t,n])=>{const k=t==='pasos'?'paso omitido':t;tG[k]=(tG[k]||0)+n});
+  const tipos=[...new Set([...Object.keys(tH),...Object.keys(tG)])].map(t=>[t,tH[t]||0,tG[t]||0,(tH[t]||0)+(tG[t]||0)]).sort((a,b)=>b[3]-a[3]);
+  const maxT=Math.max(1,...tipos.map(x=>x[3]));
+  const lvlName=(k,n)=>{const L=LAD[k].levels;return n>=L.length?'escalera completa':esc(L[n].n)};
+  const gErr=(g.errores||[]).slice(0,12),q=reqToday(),rt=recToday(),debt=deudas();
+  app.innerHTML=`<div class="sheet"><div class="in"><div class="row" style="justify-content:space-between"><h2>Panel de papá</h2><button class="ghost" id="b-out">Cerrar panel</button></div>${getKey()?'':keyBoxHTML()}
+  <p>${lastSeen()&&now()<lastSeen()-15*60e3?'<span class="err">Atención: la fecha de esta computadora está atrasada respecto a la última actividad.</span><br>':''}<b>Hoy:</b> gimnasio ${gymOK()?'<span class="st-aprobada"><b>cumplido</b></span>':`<span class="err">no cumplido (signos ${Math.min(rt.pS||0,q.S)}/${q.S}, despejes ${Math.min(rt.pD||0,q.D)}/${q.D})</span> — todo lo demás está bloqueado`}${q.S>BASE_Q.S?' · día de castigo':''}.<br>
+  <b>Semana actual:</b> ${c} de ${W}, ${esc(SY[c-1].t)}, vence ${fmt(due(c))} 23:59. ${debt.length?`<span class="err">Debe ${debt.length} semana(s): ${debt.join(', ')}.</span>`:'Sin semanas atrasadas.'}</p>
+  <div class="kpis"><div class="kpi"><b>${avg===null?'—':avg.toFixed(1)}</b>Promedio de tareas (vencidas cuentan 0)</div><div class="kpi"><b>${onTime}/${closed.length}</b>Semanas aprobadas a tiempo</div><div class="kpi"><b>${met}/${tracked.length}</b>Días con gimnasio cumplido (últimos 14)</div><div class="kpi"><b>${prec===null?'—':prec+'%'}</b>Precisión en el gimnasio</div></div>
+  <h3>Gimnasio de signos y despejes</h3>
+  <p>Signos: <b>nivel ${Math.min((g.nS||0)+1,LAD.S.levels.length)} de ${LAD.S.levels.length}</b> (${lvlName('S',g.nS||0)}) · Despejes: <b>nivel ${Math.min((g.nD||0)+1,LAD.D.levels.length)} de ${LAD.D.levels.length}</b> (${lvlName('D',g.nD||0)})<br>Precisión: ${prec===null?'sin ejercicios todavía':`${gok} correctos de ${tot} ejercicios = ${prec}%`}.</p>
+  <div class="days" aria-label="Últimos 14 días">${days.map(x=>{const pre=x.k<gymStart(),isToday=x.k===todayKey(),m=metDay(x.v,x.req),any=(x.v.ok||0)>0;return `<span title="${x.k}: signos ${Number(x.v.pS)||0}/${x.req.S}, despejes ${Number(x.v.pD)||0}/${x.req.D}, ${Number(x.v.ok)||0} correctos, ${Number(x.v.err)||0} errores" style="background:${pre?'var(--line)':m?'var(--ok)':isToday?'var(--blue)':any?'var(--warn)':'var(--red)'}">${x.d.getDate()}</span>`}).join('')}</div>
+  <p class="muted">Verde: cumplió · ámbar: entrenó pero no cumplió · rojo: no entrenó · azul: hoy, en curso. Pasa el cursor para ver los puntos.</p>
+  <h3>Dónde se equivoca</h3>${tipos.length?`<div class="scroll"><table><thead><tr><th>Tipo de error</th><th style="text-align:right">Tareas</th><th style="text-align:right">Gimnasio</th><th style="text-align:right">Total</th><th style="width:30%"></th></tr></thead><tbody>${tipos.map(([t,a,b,cc])=>`<tr><td><b>${esc(t)}</b></td><td class="n">${a}</td><td class="n">${b}</td><td class="n">${cc}</td><td><div class="bar"><i style="width:${cc/maxT*100}%;background:var(--red)"></i></div></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Todavía no hay errores registrados.</p>'}
+  ${gErr.length?`<h4>Últimos errores en el gimnasio</h4>${gErr.map(e=>`<div class="att"><div class="muted">${fmtT(e.at)} · ${e.lad==='S'?'Signos':'Despejes'} nivel ${esc(e.nivel)} · <span class="chip-t">${esc(e.tipo)}</span></div><div><b>${esc(e.q)}</b>${e.T?' (despejar '+esc(e.T)+')':''}</div><ol style="margin:.3em 0">${(e.lineas||[]).map((l,i)=>`<li><span class="m ${i+1===e.paso?'lnbad':''}">${esc(l)}</span></li>`).join('')}</ol><div class="muted">${esc(e.msg)}</div></div>`).join('')}`:''}
+  <h3>Semana por semana</h3><div class="scroll"><table class="stack"><thead><tr><th>Sem.</th><th>Tema</th><th>Vence</th><th>Avance</th><th>Estado</th><th>Calif.</th><th>Envíos</th><th>Fotos y errores</th></tr></thead><tbody>
+  ${SY.map((s,i)=>{const w=i+1,d=S[w]||{},e=w<=c?estado(w):'';return `<tr><td>${w}</td><td>${esc(s.t)}</td><td>${fmt(due(w))}</td><td>${w<=c?`Lección ${d.leccion?'✓':'—'}${s.diag?'':` · Práctica ${practN(w)}/${PRACT}`} · ${s.exam||s.diag?'Examen':'Tarea'} ${d.tarea?'✓':'—'}`:''}</td><td>${w<=c?`<span class="st-${e}"><b>${LBL[e]}</b></span>`:'<span class="muted">Futura</span>'}</td><td class="n">${w<=c&&calif(w)!==null?esc(calif(w)):''}</td><td class="n">${(d.intentos||[]).length||''}</td><td>${(d.intentos||[]).length?`<button class="ghost" data-ver="${w}" style="min-height:36px;padding:4px 12px">Ver</button>`:''}</td></tr>`}).join('')}
+  </tbody></table></div>
+  ${dg.length?`<h3>Resultado del diagnóstico</h3><table><tbody>${dg.map(x=>`<tr><td>${esc(x.tema)}</td><td><b>${esc(x.nivel)}</b></td></tr>`).join('')}</tbody></table>`:''}
+  <h3>Temas débiles detectados</h3>${wk.length?wk.map(([t,n])=>`<div style="margin:8px 0"><div class="row" style="justify-content:space-between"><span>${esc(t)}</span><span class="muted">${n} semana(s)</span></div><div class="bar"><i style="width:${Math.min(100,n/Math.max(...wk.map(x=>x[1]))*100)}%;background:var(--red)"></i></div></div>`).join(''):'<p class="muted">Todavía no hay revisiones.</p>'}
+  ${getKey()?keyBoxHTML():''}
+  <h3>Respaldo</h3><div class="box"><p style="margin-top:0">Todo se guarda solo en esta compu. Descarga un respaldo cada semana: si se borran los datos del navegador, con él se recupera todo menos las fotos.</p><div class="row"><button id="b-bk">Descargar respaldo</button><button class="ghost" id="b-rs">Restaurar respaldo</button><input type="file" id="f-rs" accept="application/json,.json" hidden></div><p id="bm" class="muted"></p></div>
+  <p class="muted">Versión ${VERSION} · Hora ${timeOK?'tomada de internet':'de la compu (sin internet)'} · ${navigator.storage&&navigator.storage.persisted?'<span id="pst">revisando guardado…</span>':''}</p>
+  <details style="margin-top:20px"><summary>Cambiar PIN</summary><form id="f-chg" class="row" style="margin-top:8px"><input id="op" type="password" inputmode="numeric" placeholder="PIN actual" aria-label="PIN actual"><input id="np" type="password" inputmode="numeric" placeholder="PIN nuevo (4 a 8 dígitos)" aria-label="PIN nuevo"><button>Cambiar</button></form><p id="cm" class="muted"></p></details></div></div>`;
+  $('#b-out').onclick=()=>{panelOpen=false;renderPanel()};
+  try{if(navigator.storage&&navigator.storage.persisted)navigator.storage.persisted().then(p=>{const x=$('#pst');if(x)x.textContent=p?'guardado protegido del borrado automático':'guardado normal del navegador'})}catch(e){}
+  $('#f-key').onsubmit=ev=>{ev.preventDefault();const v=$('#k-key').value.trim();if(!/^sk-ant-/.test(v)){$('#km').textContent='La API key empieza con sk-ant-.';return}try{localStorage.setItem('ca-key',v)}catch(e){}renderPanel()};
+  $('#b-ktest').onclick=async()=>{const km=$('#km'),v=$('#k-key').value.trim();if(v&&/^sk-ant-/.test(v))try{localStorage.setItem('ca-key',v)}catch(e){}km.innerHTML='<span class="spin"></span> Probando…';try{await callClaude('Responde solo: listo',{maxTokens:20});km.textContent='Conexión correcta con Claude.';km.className='st-aprobada'}catch(e){km.textContent=ERRMSG(e)+(e&&e.message?' ('+e.message+')':'');km.className='err'}};
+  $('#b-bk').onclick=async()=>{const t=await backupJSON(),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download='cuaderno-respaldo-'+todayKey()+'.json';document.body.append(a);a.click();a.remove();$('#bm').textContent='Respaldo descargado.'};
+  $('#b-rs').onclick=()=>$('#f-rs').click();
+  $('#f-rs').onchange=async()=>{const f=$('#f-rs').files[0];if(!f)return;try{await restoreJSON(await f.text());$('#bm').textContent='Respaldo restaurado.';renderPanel()}catch(e){$('#bm').textContent=e.message;$('#bm').className='err'}};
+  app.querySelectorAll('[data-ver]').forEach(b=>b.onclick=()=>{const w=+b.dataset.ver;overlay(`<h2>Semana ${w}: ${esc(SY[w-1].t)}</h2>${attemptsHTML(w)}`)});
+  $('#f-chg').onsubmit=async ev=>{ev.preventDefault();const cm=$('#cm');if(await sha($('#op').value.trim())!==cfg.pin){cm.textContent='El PIN actual no es correcto.';return}const v=$('#np').value.trim();if(!/^\d{4,8}$/.test(v)){cm.textContent='Usa de 4 a 8 dígitos.';return}try{cfg={...cfg,pin:await sha(v)};await db.doc('config/app').set(cfg);cm.textContent='PIN cambiado.'}catch(e){cm.textContent='No se pudo cambiar.'}};
+}
+
+// ---------- app de escritorio ----------
+async function setupDesktop(){
+  const slot=$('#dsk');
+  const status=()=>{
+    if(!loaded||!db)return {badge:'',txt:''};
+    const c=Math.min(curWeek(),W),d=deudas();
+    if(!gymOK()){const q=reqToday(),r=recToday();return {badge:'Gym',txt:new Date(now()).getHours()>=17?`Todavía no cumples el gimnasio de hoy (signos ${Math.min(r.pS||0,q.S)}/${q.S}, despejes ${Math.min(r.pD||0,q.D)}/${q.D}). Sin eso, todo lo demás sigue bloqueado.`:''}}
+    if(d.length)return {badge:'DEBE '+d.length,txt:`Tienes ${d.length} semana(s) vencida(s) sin terminar (${d.join(', ')}). Todo lo que sigue está bloqueado hasta que la termines.`};
+    if((S[c]||{}).aprobada||now()>due(c))return {badge:'',txt:''};
+    const h=(due(c)-now())/36e5;
+    return h<48?{badge:Math.max(0,Math.floor(h))+' h',txt:`La tarea de la semana ${c} (${SY[c-1].t}) vence en ${Math.max(0,Math.floor(h))} horas: domingo 23:59.`}:{badge:'',txt:''}};
+  let lastTxt='';
+  const tick=async()=>{const st=status();try{if(navigator.setAppBadge){if(st.badge)await navigator.setAppBadge(1);else await navigator.clearAppBadge()}}catch(e){}
+    if(st.txt&&st.txt!==lastTxt&&'Notification' in window&&Notification.permission==='granted'){try{const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(reg)await reg.showNotification('Cuaderno de Álgebra',{body:st.txt.slice(0,300),icon:'icon-192.png',tag:'cuaderno'});else new Notification('Cuaderno de Álgebra',{body:st.txt.slice(0,300)});lastTxt=st.txt}catch(e){}}};
+  if(slot&&'Notification' in window&&Notification.permission==='default'){const b=document.createElement('button');b.className='ghost';b.textContent='Activar avisos';b.onclick=async()=>{try{await Notification.requestPermission()}catch(e){}b.remove();tick()};slot.append(b)}
+  setTimeout(tick,12000);setInterval(tick,30*6e4);
+}
+
+// ---------- arranque ----------
+window.addEventListener('hashchange',route);
+route();
+setupDesktop();
+(async()=>{
+  const tm=setTimeout(()=>{if(!loaded){loaded=true;route()}},10000);
+  try{await IDB.open();Object.assign(MEM,await IDB.all('docs'));db=localDB;assets=localAssets}catch(e){db=null}
+  sample=localSample;imgMax=10;
+  if(window.claude&&typeof window.claude.use==='function'){try{const sp=await Promise.race([window.claude.use('sample'),new Promise(r=>setTimeout(()=>r(null),4000))]);if(sp){PREVIEW=true;sample=sp;try{const l=await sp.limits();imgMax=l&&l.images?Math.max(1,Number(l.images.maxCount)||0):imgMax}catch(e){}}}catch(e){}}
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+  syncTime().then(()=>{if(loaded)refresh()});setInterval(syncTime,30*6e4);
+  if(!db){clearTimeout(tm);loaded=true;route();return}
+  try{const c=await db.doc('config/app').get();cfg=c.exists?c.data():null;GYM_FROM=cfg&&cfg.creado?keyOf(new Date(cfg.creado)):''}catch(e){}
+  let gotS=false,gotG=false;const fin=()=>{if(gotS&&gotG&&!loaded){clearTimeout(tm);loaded=true;route()}else if(loaded)refresh()};
+  db.collection('semanas').onSnapshot(snap=>{const n={};snap.docs.forEach(x=>{const v=x.data();if(v&&v.semana)n[v.semana]=v});
+    for(const k of Object.keys(busy))if(busy[k]&&/^[lctg]\d+$/.test(k)){const w=+k.slice(1);if(S[w])n[w]=S[w]}
+    S=n;gotS=true;fin()},()=>{gotS=true;fin()});
+  db.doc('gimnasio/estado').onSnapshot(snap=>{if(!busy.gym)G=snap.exists?snap.data():null;gotG=true;fin()},()=>{gotG=true;fin()});
+  db.doc('config/app').onSnapshot(snap=>{cfg=snap.exists?snap.data():null;GYM_FROM=cfg&&cfg.creado?keyOf(new Date(cfg.creado)):''},()=>{});
+  setInterval(refresh,60000);
+})();
+if(window.__CA_TEST__)window.__CA={get db(){return db},MEM,syncTime,now,get tOff(){return tOff},get S(){return S},get G(){return G},get gymCur(){return gymCur},get gymBy(){return gymBy},LAD,checkProblem,genProblem,parse,ev,eqF,vars,reqFor,keyOf};
+
+}
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.claude)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
