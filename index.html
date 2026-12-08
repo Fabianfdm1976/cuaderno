@@ -89,6 +89,11 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .done-stamp{display:inline-block;font:700 15px Kalam,cursive;color:var(--ok);border:2px solid var(--ok);border-radius:8px;padding:2px 10px;margin-top:6px}
 .quota{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 10px;align-items:center;margin-top:8px;font-size:15px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}}
+.rules{padding-left:1.3em;margin:.4em 0 .8em}.rules li{margin:.4em 0}
+.ej{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0}@media(max-width:600px){.ej{grid-template-columns:1fr}}
+.ej pre{font:17px/1.55 "Atkinson Hyperlegible",monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;white-space:pre-wrap;margin:6px 0}
+.pic{margin:0;display:flex;flex-direction:column;align-items:center;gap:4px}.pic img{width:110px;height:110px;object-fit:cover;border-radius:8px;border:2px solid var(--line)}.pic figcaption{font-size:14px;font-weight:700}.pic button{min-height:36px;padding:4px 10px;font-size:14px}
+.pgrid{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.pg{border:2px solid currentColor;border-radius:8px;padding:2px 8px;font-size:14px}.pg-ok{color:var(--ok)}.pg-bad{color:var(--red)}.pnotes li{margin:.25em 0}
 </style>
 
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -281,7 +286,7 @@ function reqFor(dias,key){
 
 // ===== APP =====
 // ===== VERSIÓN GITHUB: guardado en esta compu (IndexedDB), Claude con la API key de papá y hora de internet =====
-const VERSION='1.0';
+const VERSION='1.1';
 const _DN=()=>Date.now();
 let tOff=0;try{tOff=Number(localStorage.getItem('ca-toff'))||0}catch(e){}
 const now=()=>_DN()+tOff;
@@ -323,7 +328,7 @@ async function callClaude(input,opts={}){
   let msgs=typeof input==='string'?[{role:'user',content:input}]:input.map(m=>({role:m.role,content:String(m.content)}));
   const merged=[];msgs.forEach(m=>{const l=merged[merged.length-1];if(l&&l.role===m.role)l.content+='\n\n'+m.content;else merged.push({...m})});
   if(merged[0].role!=='user')merged.unshift({role:'user',content:'Hola.'});
-  if(opts.images&&opts.images.length){const last=merged[merged.length-1];const blocks=[];for(const im of opts.images)blocks.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:await b64(im)}});blocks.push({type:'text',text:last.content});last.content=blocks}
+  if(opts.images&&opts.images.length){const last=merged[merged.length-1];const blocks=[];const nI=opts.images.length;for(let i=0;i<nI;i++){blocks.push({type:'text',text:`Hoja ${i+1} de ${nI}:`});blocks.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:await b64(opts.images[i])}})}blocks.push({type:'text',text:last.content});last.content=blocks}
   const tier=opts.modelTier==='complex'?'complex':'default';
   let r;try{r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
     body:JSON.stringify({model:MODEL[tier],max_tokens:opts.maxTokens||(tier==='complex'?8000:1500),stream:true,messages:merged})})}catch(e){throw {code:'offline'}}
@@ -339,7 +344,7 @@ async function callClaude(input,opts={}){
   if(!text.trim())throw {code:'empty_completion'};
   return {text};
 }
-const localSample=Object.assign((input,opts)=>callClaude(input,opts),{limits:async()=>({images:{maxCount:10}})});
+const localSample=Object.assign((input,opts)=>callClaude(input,opts),{limits:async()=>({images:{maxCount:20}})});
 const keyBoxHTML=()=>`<h3>Conexión con Claude</h3>${PREVIEW?'<div class="box good">Versión de prueba: aquí el Profe Equis usa Claude de tu cuenta. En la versión de GitHub usa la API key de abajo.</div>':''}<div class="box ${getKey()?'':'alert'}"><p style="margin-top:0">${getKey()?'<b class="st-aprobada">Conectado</b> con tu API key.':'<b class="err">Sin conectar.</b> Sin esto no funcionan la lección, la práctica, la tarea ni la revisión de fotos.'} Lecciones, tareas y revisión de fotos con Claude Opus 5.5; práctica y explicaciones con Claude Sonnet 5.5.</p>
   <form id="f-key" class="row"><input id="k-key" type="password" autocomplete="off" spellcheck="false" placeholder="${getKey()?'Pega otra API key para cambiarla':'API key de Anthropic (sk-ant-…)'}" aria-label="API key"><button>Guardar</button><button type="button" class="ghost" id="b-ktest">Probar conexión</button></form><p id="km" class="muted"></p></div>`;
 // --- respaldo ---
@@ -527,11 +532,20 @@ function tareaHTML(w){
   }
   h+=`<p>${esc(d.tarea.instrucciones||'')}</p><ol class="probs">${d.tarea.problemas.map(p=>`<li>${p.nivel?`<span class="lvl">${esc(p.nivel)}</span>`:''}${esc(p.enunciado)}${p.comprobar?' <b class="hl">(comprobación obligatoria)</b>':''}</li>`).join('')}</ol>`;
   if(!d.aprobada){
-    h+=`<div class="box"><b>Reglas de entrega</b><ul><li>Todo a mano en tu cuaderno, con letra legible y cada problema numerado.</li><li>Cada paso en su propia línea. Resultado sin procedimiento completo = mal, aunque esté correcto.</li><li>${s.diag?'El diagnóstico se aprueba si intentas todos los problemas con procedimiento.':`Se aprueba con ${PASS} o más y todos los procedimientos completos.`}</li><li>Puedes corregir y reenviar las veces que quieras, pero solo antes del ${fmt(due(w))} a las 23:59.</li><li>Una foto por hoja, de frente, con buena luz${imgMax?`; máximo ${imgMax} fotos por entrega`:''}.</li></ul></div>`;
+    h+=`<div class="box"><h3 style="margin-top:0">Cómo entregar ${s.diag?'el diagnóstico':s.exam?'el examen':'la tarea'}</h3>
+    <ol class="rules"><li><b>A mano, en tu cuaderno.</b> Arriba de cada problema escribe su número: <b>Problema 1</b>, <b>Problema 2</b>… Así se encuentra aunque esté en otra hoja.</li>
+    <li><b>Un renglón = una sola operación.</b> Si en un renglón hiciste dos cosas (por ejemplo, quitaste el paréntesis y además pasaste un número al otro lado), van en dos renglones.</li>
+    <li><b>Cada renglón es lo que queda después de esa operación.</b> No borres: si te equivocas, tacha con una raya y sigue abajo.</li>
+    <li><b>Encierra tu resultado final en un recuadro.</b></li>
+    ${s.diag?'<li><b>Si no sabes cómo seguir,</b> escribe hasta donde llegaste y abajo pon <b>"aquí me atoré"</b>. En el diagnóstico eso cuenta; lo único que no cuenta es dejarlo en blanco.</li>':'<li><b>Si dice "comprobación obligatoria",</b> escribe <b>Comprobación:</b> y sustituye tu resultado en el problema original.</li>'}</ol>
+    <div class="ej"><div><b class="st-aprobada">Así sí</b><pre>Problema 3\n−3(2 − x) = 12\n−6 + 3x = 12\n3x = 12 + 6\n3x = 18\nx = 18/3\n[ x = 6 ]\nComprobación:\n−3(2 − 6) = −3(−4) = 12 ✓</pre></div><div><b class="err">Así no</b><pre>Problema 3\n−3(2 − x) = 12\nx = 6</pre><p class="muted" style="margin:0">El 6 está bien, pero se brincó cuatro renglones: no cuenta.</p></div></div>
+    <p><b>Para aprobar:</b> ${s.diag?`tienen que aparecer los ${d.tarea.problemas.length} problemas, cada uno con procedimiento o con "aquí me atoré". En el diagnóstico no importa si el resultado está mal: sirve para saber dónde estás.`:`${PASS} o más problemas correctos y con todos sus renglones.`} Puedes corregir y volver a entregar las veces que quieras hasta el ${fmt(due(w))} a las 23:59.</p>
+    <p style="margin-bottom:0"><b>Fotos:</b> una hoja por foto, de frente, con luz y con la hoja completa. Agrégalas una por una con el botón y, antes de entregar, revisa que estén <b>todas</b> tus hojas (máximo ${imgMax}).</p></div>`;
     if(late)h+=`<div class="box alert"><b>Fuera de fecha.</b> La calificación de esta semana ya es 0. Entregar ahora no la cambia, pero es obligatorio para desbloquear lo que sigue.</div>`;
     const can=sample&&imgMax>0&&assets;
-    h+=`<label for="pics"><b>Fotos de tu procedimiento</b></label><input type="file" id="pics" accept="image/jpeg,image/png,image/webp" multiple ${can?'':'disabled'}><div class="thumbs" id="th"></div>
-    <button id="b-env" ${can?'':'disabled'}>${late?'Entregar (fuera de fecha)':'Entregar para revisión'}</button> <span id="env-msg" class="muted"></span>`;
+    h+=`<h4>Fotos de tus hojas</h4><input type="file" id="pics" accept="image/jpeg,image/png,image/webp" multiple hidden ${can?'':'disabled'}>
+    <div class="row"><button type="button" class="ghost" id="b-add" ${can?'':'disabled'}>${(pics[w]||[]).length?'Agregar otra foto':'Agregar foto'}</button><span id="pc" class="muted">${(pics[w]||[]).length} de máximo ${imgMax} hojas</span></div><div class="thumbs" id="th"></div>
+    <button id="b-env" data-can="${can?1:0}" ${can&&(pics[w]||[]).length?'':'disabled'}>${late?'Entregar (fuera de fecha)':'Entregar para revisión'}</button> <span id="env-msg" class="muted"></span>`;
     if(!can)h+=`<p class="err">${!sample?'Claude no está disponible en este visor.':!assets?'Este visor no puede guardar fotos. Usa la app instalada o abre el Cuaderno desde Claude con la cuenta dueña.':'Este visor no puede enviar fotos a Claude. Usa la app instalada en la computadora.'}</p>`;
   }
   if((d.intentos||[]).length)h+=`<h4>Revisiones (${d.intentos.length})</h4>`+attemptsHTML(w);
@@ -545,12 +559,16 @@ function bindWeek(w){
   const bs=$('#b-start');if(bs)bs.onclick=()=>tutorSend(w,'Estoy lista. Dame el ejercicio 1.');
   const f=$('#f-tut');if(f)f.onsubmit=ev=>{ev.preventDefault();const ta=$('#t-in');const t=ta.value.trim();if(t)tutorSend(w,t)};
   const ta=$('#t-in');if(ta)ta.onkeydown=ev=>{if(ev.key==='Enter'&&(ev.ctrlKey||ev.metaKey)){ev.preventDefault();f.requestSubmit()}};
-  const pi=$('#pics');if(pi)pi.onchange=()=>{const all=[...pi.files];pics[w]=all.slice(0,imgMax||6);showPics(w);const m=$('#env-msg');if(m){m.textContent=all.length>pics[w].length?`Solo se toman las primeras ${pics[w].length} fotos.`:'';m.className='muted'}};
+  const pi=$('#pics'),ba=$('#b-add');if(ba&&pi)ba.onclick=()=>{pi.value='';pi.click()};
+  if(pi)pi.onchange=()=>{const cur=pics[w]||[],add=[...pi.files],room=Math.max(0,imgMax-cur.length);pics[w]=cur.concat(add.slice(0,room));showPics(w);const m=$('#env-msg');if(m){m.textContent=add.length>room?`Ya tienes el máximo de ${imgMax} hojas: no se agregaron ${add.length-room}.`:'';m.className=add.length>room?'err':'muted'}};
   const be=$('#b-env');if(be)be.onclick=()=>grade(w);
   showPics(w);bindThumbs(app);
   const ch=$('#chat');if(ch&&ch.lastElementChild&&w===sel&&busy.scroll){ch.lastElementChild.scrollIntoView({block:'nearest'});busy.scroll=0}
 }
-function showPics(w){const th=$('#th');if(!th)return;th.innerHTML='';(pics[w]||[]).forEach(fl=>{const im=document.createElement('img');im.alt='Hoja';im.src=URL.createObjectURL(fl);th.append(im)})}
+function showPics(w){const th=$('#th');if(!th)return;th.innerHTML='';const l=pics[w]=pics[w]||[];
+  l.forEach((fl,i)=>{const f=document.createElement('figure');f.className='pic';const im=document.createElement('img');im.alt='Hoja '+(i+1);im.src=URL.createObjectURL(fl);const c=document.createElement('figcaption');c.textContent='Hoja '+(i+1);const x=document.createElement('button');x.type='button';x.className='ghost';x.textContent='Quitar';x.onclick=()=>{l.splice(i,1);showPics(w)};f.append(im,c,x);th.append(f)});
+  const pc=$('#pc');if(pc)pc.textContent=l.length+' de máximo '+imgMax+' hojas';const ba=$('#b-add');if(ba){ba.textContent=l.length?'Agregar otra foto':'Agregar foto';ba.disabled=l.length>=imgMax}
+  const be=$('#b-env');if(be&&!busy['g'+w])be.disabled=be.dataset.can!=='1'||!l.length}
 
 // ---------- Claude: lección ----------
 async function genLesson(w){
@@ -628,7 +646,7 @@ async function genTarea(w){
 // ---------- Claude: revisión de fotos ----------
 async function shrink(file){
   let bmp;try{bmp=await createImageBitmap(file,{imageOrientation:'from-image'})}catch(e){bmp=await createImageBitmap(file)}
-  const k=Math.min(1,1800/Math.max(bmp.width,bmp.height));
+  const k=Math.min(1,2200/Math.max(bmp.width,bmp.height));
   const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));
   const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(bmp,0,0,c.width,c.height);
   const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.88));if(!b)throw new Error('no se pudo preparar la foto');return b;
@@ -649,7 +667,7 @@ async function grade(w){
     for(const f of files){let b;try{b=await shrink(f)}catch(e){throw {code:'image_rejected'}}imgs.push(b);const u=await assets.upload(b,{type:'image/jpeg'});ids.push(u.id)}
     say('<span class="spin"></span> El Profe Equis está revisando cada línea… (1 a 3 minutos)');
     const d=S[w];
-    const p=`${PERSONA}\n\nRevisa la ${s.diag?'entrega del examen diagnóstico':s.exam?'entrega del examen':'tarea'} de la semana ${w} ("${s.t}"). En las ${imgs.length} imágenes está su procedimiento a mano. Problemas asignados:\n${d.tarea.problemas.map(x=>`${x.n}. ${x.enunciado}${x.comprobar?' [debe incluir comprobación escrita]':''}`).join('\n')}\n\nPrimero resuelve tú cada problema, en silencio. Luego compara contra lo que ella escribió, línea por línea.\nCriterios estrictos:\n- "resultado_correcto": su resultado final es correcto.\n- "procedimiento_completo": se ven TODOS los pasos necesarios, uno por línea. Si saltó al resultado, o hizo dos o más transformaciones en un solo renglón sin escribirlas, es false aunque el resultado sea correcto. Si el problema exigía comprobación y no está escrita, es false.\n- "intentado": escribió un procedimiento real (no solo copió el enunciado).\n- Si una foto no se lee, falta una hoja o un problema no aparece, márcalo "entregado": false.\n- Si la letra no permite revisar, "legible": false.\n- No inventes: si no ves algo, dilo.\n- En "errores" anota CADA error (uno por renglón equivocado) con su "tipo": "signos" (ley de signos o un signo que cambió), "despeje" (pasó mal un término al otro lado), "paso omitido" (se brincó pasos), "aritmética" (cuenta mal hecha), "concepto" (aplicó la regla equivocada), u "otro". En "linea" copia exactamente lo que ella escribió en ese renglón.\n${s.diag?'- Llena "diagnostico" con cada tema y su nivel: "domina", "a medias" o "desde cero".\n':''}"mensaje" para ella: 80 a 160 palabras, en segunda persona, firme y motivador: primero lo que hizo bien y luego exactamente qué corregir. Si aprueba, felicítala sin exagerar.\nResponde con JSON exacto: {"legible":true,"problemas":[{"n":1,"entregado":true,"intentado":true,"resultado_correcto":true,"procedimiento_completo":true}],"errores":[{"n":1,"tipo":"signos","linea":"…","que_paso":"…","como_corregir":"…"}],"temas_debiles":["…"],${s.diag?'"diagnostico":[{"tema":"…","nivel":"…"}],':''}"mensaje":"…"}`;
+    const p=`${PERSONA}\n\nRevisa la ${s.diag?'entrega del examen diagnóstico':s.exam?'entrega del examen':'tarea'} de la semana ${w} ("${s.t}"). Te mando ${imgs.length} foto${imgs.length>1?'s':''} de su procedimiento a mano, etiquetadas Hoja 1 a Hoja ${imgs.length}. Revisa TODAS las hojas antes de calificar: un problema puede estar en cualquier hoja, empezar en una y seguir en la siguiente, o venir en desorden. Guíate por el número que ella escribió arriba de cada problema. Problemas asignados:\n${d.tarea.problemas.map(x=>`${x.n}. ${x.enunciado}${x.comprobar?' [debe incluir comprobación escrita]':''}`).join('\n')}\n\nPrimero resuelve tú cada problema, en silencio. Luego compara contra lo que ella escribió, línea por línea.\nCriterios estrictos:\n- "resultado_correcto": su resultado final es correcto.\n- "procedimiento_completo": se ven TODOS los pasos necesarios, uno por línea. Si saltó al resultado, o hizo dos o más transformaciones en un solo renglón sin escribirlas, es false aunque el resultado sea correcto. Si el problema exigía comprobación y no está escrita, es false.\n- "intentado": escribió un procedimiento real (no solo copió el enunciado).\n- Si una foto no se lee, falta una hoja o un problema no aparece, márcalo "entregado": false.\n- Si la letra no permite revisar, "legible": false.\n- "hoja": en qué hoja o hojas está ese problema. "nota": si el problema no está bien, en una frase qué falta o qué está mal, señalando el renglón (por ejemplo: "del renglón 2 al 3 quitaste el paréntesis y pasaste el 6 al mismo tiempo").\n${s.diag?'- Es el DIAGNÓSTICO: "intentado" es true si hay procedimiento o si escribió hasta donde llegó con "aquí me atoré". En el mensaje no la regañes por pasos: dile qué temas ya domina y cuáles hay que trabajar.\n':''}- No inventes: si no ves algo, dilo.\n- En "errores" anota CADA error (uno por renglón equivocado) con su "tipo": "signos" (ley de signos o un signo que cambió), "despeje" (pasó mal un término al otro lado), "paso omitido" (se brincó pasos), "aritmética" (cuenta mal hecha), "concepto" (aplicó la regla equivocada), u "otro". En "linea" copia exactamente lo que ella escribió en ese renglón.\n${s.diag?'- Llena "diagnostico" con cada tema y su nivel: "domina", "a medias" o "desde cero".\n':''}"mensaje" para ella: 80 a 160 palabras, en segunda persona, firme y motivador: primero lo que hizo bien y luego exactamente qué corregir. Si aprueba, felicítala sin exagerar.\nResponde con JSON exacto: {"legible":true,"problemas":[{"n":1,"hoja":"1","entregado":true,"intentado":true,"resultado_correcto":true,"procedimiento_completo":true,"nota":""}],"errores":[{"n":1,"tipo":"signos","linea":"…","que_paso":"…","como_corregir":"…"}],"temas_debiles":["…"],${s.diag?'"diagnostico":[{"tema":"…","nivel":"…"}],':''}"mensaje":"…"}`;
     const r=await jsonCall(p,{modelTier:'complex',images:imgs});
     if(!r||typeof r!=='object'||!Array.isArray(r.problemas))throw {code:'invalid_json'};
     const pr=r.problemas,n=d.tarea.problemas.length,byN=k=>pr.find(x=>x&&Number(x.n)===k)||{};
@@ -658,15 +676,17 @@ async function grade(w){
     const allSteps=d.tarea.problemas.every(x=>{const q=byN(x.n);return q.entregado!==false&&q.procedimiento_completo===true});
     const allTried=d.tarea.problemas.every(x=>{const q=byN(x.n);return q.entregado!==false&&q.intentado!==false});
     const legible=r.legible!==false;
-    const ok=legible&&(s.diag?allTried:(cal>=PASS&&allSteps));
+    const det=d.tarea.problemas.map(x=>{const q=byN(x.n),has=pr.some(y=>y&&Number(y.n)===x.n);const st=!legible?'ilegible':(!has||q.entregado===false)?'falta':q.intentado===false?'en blanco':s.diag?'ok':q.resultado_correcto!==true?'resultado':q.procedimiento_completo!==true?'pasos':'ok';return {n:x.n,s:st,h:String(q.hoja==null?'':q.hoja).slice(0,12),t:String(q.nota||'').slice(0,240)}});
+    const ok=legible&&(s.diag?det.every(x=>x.s==='ok')&&allTried:(cal>=PASS&&allSteps));
     const TIPOS=['signos','despeje','paso omitido','aritmética','concepto'];
     const at={at:new Date(now()).toISOString(),calif:cal,aprobada:ok,recuperacion:late,fotos:ids,legible,
-      correctos:good,total:n,
+      correctos:good,total:n,det,
       mensaje:String(r.mensaje||'').slice(0,2000),
       errores:(Array.isArray(r.errores)?r.errores:[]).slice(0,14).map(x=>{const t=String(x&&x.tipo||'').toLowerCase().trim();return {n:String(x&&x.n!=null?x.n:'').slice(0,6),tipo:TIPOS.includes(t)?t:'otro',linea:String(x&&x.linea||'').slice(0,160),que_paso:String(x&&x.que_paso||'').slice(0,300),como_corregir:String(x&&x.como_corregir||'').slice(0,300)}})};
     if(!ok&&!legible)at.mensaje='No se lee tu letra o las fotos. Vuelve a tomarlas con buena luz, una hoja por foto.\n'+at.mensaje;
     else if(!ok&&!s.diag&&cal>=PASS&&!allSteps)at.mensaje='Tienes resultados correctos, pero te brincaste pasos. Así no se aprueba: reescribe esos problemas con cada paso.\n'+at.mensaje;
     else if(!ok&&!s.diag)at.mensaje=`Llevas ${good} de ${n} problemas bien hechos y completos; necesitas al menos ${Math.ceil(PASS/10*n)}.\n`+at.mensaje;
+    else if(!ok&&s.diag)at.mensaje=`Para aprobar el diagnóstico tienen que aparecer los ${n} problemas, cada uno con procedimiento o con "aquí me atoré". Faltan o están en blanco: ${det.filter(x=>x.s!=='ok').map(x=>x.n).join(', ')}. Agrega esas hojas (o complétalas) y vuelve a entregar todas.\n`+at.mensaje;
     const patch={intentos:[...(d.intentos||[]),at].slice(-8),temas_debiles:(Array.isArray(r.temas_debiles)?r.temas_debiles:[]).map(x=>String(x).slice(0,80)).slice(0,8)};
     if(s.diag&&Array.isArray(r.diagnostico))patch.diagnostico=r.diagnostico.slice(0,20).map(x=>({tema:String(x&&x.tema||'').slice(0,80),nivel:String(x&&x.nivel||'').slice(0,20)}));
     if(ok){patch.aprobada=true;patch.atiempo=!late;patch.calif=late?0:cal;patch.aprobadaAt=at.at}
@@ -684,6 +704,7 @@ function overlay(html){let o=$('#ov');if(!o){o=document.createElement('div');o.i
   $('#ov-x').onclick=()=>o.remove();bindThumbs(o);$('#ov-x').focus()}
 function bindThumbs(root){root.querySelectorAll('[data-big]').forEach(im=>im.onclick=()=>{const id=im.dataset.big;if(okId(id))overlay(`<img data-bid="${id}" alt="Hoja entregada" style="width:100%;height:auto;border-radius:8px">`)})}
 function attemptsHTML(w){const d=S[w]||{};return (d.intentos||[]).slice().reverse().map(a=>`<div class="att"><div class="row"><span class="stamp st-${a.aprobada?'aprobada':'rechazada'}" style="font-size:15px">${a.aprobada?'Aprobada':'No aprobada'} · ${esc(a.calif)}</span><span class="muted">${fmtT(a.at)}${a.recuperacion?' · fuera de fecha':''}${a.total?` · ${esc(a.correctos)} de ${esc(a.total)} completos y correctos`:''}</span></div>
+  ${(a.det||[]).length?`<div class="pgrid" aria-label="Resultado por problema">${a.det.map(x=>`<span class="pg pg-${x.s==='ok'?'ok':'bad'}"><b>${esc(x.n)}</b> ${esc({ok:'✓',falta:'no está en las fotos','en blanco':'en blanco',resultado:'resultado mal',pasos:'faltan renglones',ilegible:'no se lee'}[x.s]||x.s)}</span>`).join('')}</div>${a.det.some(x=>x.s!=='ok'&&x.t)?`<ul class="pnotes">${a.det.filter(x=>x.s!=='ok'&&x.t).map(x=>`<li><b>Problema ${esc(x.n)}${x.h?` (hoja ${esc(x.h)})`:''}:</b> ${esc(x.t)}</li>`).join('')}</ul>`:''}`:''}
   <div class="thumbs">${thumbs(a.fotos)}</div>
   ${(a.errores||[]).length?`<ul>${a.errores.map(x=>`<li><b>Problema ${esc(x.n)}</b> <span class="chip-t">${esc(x.tipo||'otro')}</span> ${x.linea?`escribió <span class="m">${esc(x.linea)}</span> — `:''}${esc(x.que_paso)} <i>Corrección:</i> ${esc(x.como_corregir)}</li>`).join('')}</ul>`:''}
   <div class="lesson">${md(a.mensaje||'')}</div></div>`).join('')}
@@ -857,8 +878,8 @@ setupDesktop();
 (async()=>{
   const tm=setTimeout(()=>{if(!loaded){loaded=true;route()}},10000);
   try{await IDB.open();Object.assign(MEM,await IDB.all('docs'));db=localDB;assets=localAssets}catch(e){db=null}
-  sample=localSample;imgMax=10;
-  if(window.claude&&typeof window.claude.use==='function'){try{const sp=await Promise.race([window.claude.use('sample'),new Promise(r=>setTimeout(()=>r(null),4000))]);if(sp){PREVIEW=true;sample=sp;try{const l=await sp.limits();imgMax=l&&l.images?Math.max(1,Number(l.images.maxCount)||0):imgMax}catch(e){}}}catch(e){}}
+  sample=localSample;imgMax=20;
+  if(window.claude&&typeof window.claude.use==='function'){try{const sp=await Promise.race([window.claude.use('sample'),new Promise(r=>setTimeout(()=>r(null),4000))]);if(sp){PREVIEW=true;sample=sp;try{const l=await sp.limits();imgMax=l&&l.images?Math.min(20,Math.max(1,Number(l.images.maxCount)||0)):imgMax}catch(e){}}}catch(e){}}
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
   syncTime().then(()=>{if(loaded)refresh()});setInterval(syncTime,30*6e4);
   if(!db){clearTimeout(tm);loaded=true;route();return}

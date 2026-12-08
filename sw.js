@@ -1,5 +1,5 @@
 // Cuaderno de Álgebra — service worker: red primero (cada actualización en GitHub llega sola); sin internet abre la copia guardada.
-const CACHE = 'cuaderno-v1';
+const CACHE = 'cuaderno-v2';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
