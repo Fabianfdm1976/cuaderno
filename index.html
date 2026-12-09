@@ -286,7 +286,7 @@ function reqFor(dias,key){
 
 // ===== APP =====
 // ===== VERSIÓN GITHUB: guardado en esta compu (IndexedDB), Claude con la API key de papá y hora de internet =====
-const VERSION='1.2';
+const VERSION='1.4';
 const _DN=()=>Date.now();
 let tOff=0;try{tOff=Number(localStorage.getItem('ca-toff'))||0}catch(e){}
 const now=()=>_DN()+tOff;
@@ -341,8 +341,9 @@ async function callClaude(input,opts={}){
       else if(d.type==='message_delta'&&d.delta)stop=d.delta.stop_reason||stop;
       else if(d.type==='error')throw {code:d.error&&d.error.type==='overloaded_error'?'overloaded':'api',message:d.error&&d.error.message}}}
   if(stop==='refusal')throw {code:'refused'};
+  if(stop==='max_tokens')try{localStorage.setItem('ca-corte',String(now()))}catch(e){}
   if(!text.trim())throw {code:'empty_completion'};
-  return {text};
+  return {text,stop};
 }
 const localSample=Object.assign((input,opts)=>callClaude(input,opts),{limits:async()=>({images:{maxCount:20}})});
 const keyBoxHTML=()=>`<h3>Conexión con Claude</h3>${PREVIEW?'<div class="box good">Versión de prueba: aquí el Profe Equis usa Claude de tu cuenta. En la versión de GitHub usa la API key de abajo.</div>':''}<div class="box ${getKey()?'':'alert'}"><p style="margin-top:0">${getKey()?'<b class="st-aprobada">Conectado</b> con tu API key.':'<b class="err">Sin conectar.</b> Sin esto no funcionan la lección, la práctica, la tarea ni la revisión de fotos.'} Lecciones, tareas y revisión de fotos con Claude Opus 5.5; práctica y explicaciones con Claude Sonnet 5.5.</p>
@@ -589,8 +590,23 @@ async function genLesson(w){
 async function jsonCall(p,opts){
   if(typeof sample.json==='function'){try{return await sample.json(p,opts)}catch(e){if(!(e&&e.code==='capability_removed'))throw e}}
   const r=await sample(p+'\n\nResponde SOLO con el JSON, sin texto antes ni después.',opts);
-  const t=String(r.text||''),a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw {code:'invalid_json'};
-  try{return JSON.parse(t.slice(a,b+1))}catch(e){throw {code:'invalid_json'}}
+  const t=String(r.text||'');const j=pickJSON(t,opts&&opts.key);
+  if(!j){try{localStorage.setItem('ca-lastraw',JSON.stringify({at:new Date(now()).toISOString(),stop:r.stop||'',len:t.length,text:t.slice(-6000)}))}catch(e){}throw {code:'invalid_json'}}
+  return j;
+}
+// Busca el objeto JSON completo dentro de la respuesta, aunque Claude haya escrito algo antes o después.
+function pickJSON(t,key){
+  const tryParse=x=>{try{const o=JSON.parse(x);return o&&typeof o==='object'?o:null}catch(e){return null}};
+  const whole=tryParse(t.trim().replace(/^```(?:json)?\s*/,'').replace(/```\s*$/,''));if(whole&&(!key||key in whole))return whole;
+  let best=null;
+  for(let i=t.indexOf('{');i>=0;i=t.indexOf('{',i+1)){
+    let dep=0,str=false,esc=false;
+    for(let k=i;k<t.length;k++){const ch=t[k];
+      if(str){if(esc)esc=false;else if(ch==='\\')esc=true;else if(ch==='"')str=false;continue}
+      if(ch==='"')str=true;else if(ch==='{')dep++;else if(ch==='}'){dep--;if(dep===0){const o=tryParse(t.slice(i,k+1));if(o&&(!key||key in o)){best=o}break}}}
+    if(best)return best;
+  }
+  return null;
 }
 
 // ---------- Claude: práctica guiada ----------
@@ -667,8 +683,8 @@ async function grade(w){
     for(const f of files){let b;try{b=await shrink(f)}catch(e){throw {code:'image_rejected'}}imgs.push(b);const u=await assets.upload(b,{type:'image/jpeg'});ids.push(u.id)}
     say('<span class="spin"></span> El Profe Equis está revisando cada línea… (1 a 3 minutos)');
     const d=S[w];
-    const p=`${PERSONA}\n\nRevisa la ${s.diag?'entrega del examen diagnóstico':s.exam?'entrega del examen':'tarea'} de la semana ${w} ("${s.t}"). Te mando ${imgs.length} foto${imgs.length>1?'s':''} de su procedimiento a mano, etiquetadas Hoja 1 a Hoja ${imgs.length}. Revisa TODAS las hojas antes de calificar: un problema puede estar en cualquier hoja, empezar en una y seguir en la siguiente, o venir en desorden. Guíate por el número que ella escribió arriba de cada problema. Problemas asignados:\n${d.tarea.problemas.map(x=>`${x.n}. ${x.enunciado}${x.comprobar?' [debe incluir comprobación escrita]':''}`).join('\n')}\n\nPrimero resuelve tú cada problema, en silencio. Luego compara contra lo que ella escribió, línea por línea.\nCriterios estrictos:\n- "resultado_correcto": su resultado final es correcto.\n- "procedimiento_completo": se ven TODOS los pasos necesarios, uno por línea. Si saltó al resultado, o hizo dos o más transformaciones en un solo renglón sin escribirlas, es false aunque el resultado sea correcto. Si el problema exigía comprobación y no está escrita, es false.\n- "intentado": escribió un procedimiento real (no solo copió el enunciado).\n- Si una foto no se lee, falta una hoja o un problema no aparece, márcalo "entregado": false.\n- Si la letra no permite revisar, "legible": false.\n- "hoja": en qué hoja o hojas está ese problema. "nota": si el problema no está bien, en una frase qué falta o qué está mal, señalando el renglón (por ejemplo: "del renglón 2 al 3 quitaste el paréntesis y pasaste el 6 al mismo tiempo").\n${s.diag?'- Es el DIAGNÓSTICO: "intentado" es true si hay procedimiento o si escribió hasta donde llegó con "aquí me atoré". En el mensaje no la regañes por pasos: dile qué temas ya domina y cuáles hay que trabajar.\n':''}- No inventes: si no ves algo, dilo.\n- En "errores" anota CADA error (uno por renglón equivocado) con su "tipo": "signos" (ley de signos o un signo que cambió), "despeje" (pasó mal un término al otro lado), "paso omitido" (se brincó pasos), "aritmética" (cuenta mal hecha), "concepto" (aplicó la regla equivocada), u "otro". En "linea" copia exactamente lo que ella escribió en ese renglón.\n${s.diag?'- Llena "diagnostico" con cada tema y su nivel: "domina", "a medias" o "desde cero".\n':''}"mensaje" para ella: 80 a 160 palabras, en segunda persona, firme y motivador: primero lo que hizo bien y luego exactamente qué corregir. Si aprueba, felicítala sin exagerar.\nResponde con JSON exacto: {"legible":true,"problemas":[{"n":1,"hoja":"1","entregado":true,"intentado":true,"resultado_correcto":true,"procedimiento_completo":true,"nota":""}],"errores":[{"n":1,"tipo":"signos","linea":"…","que_paso":"…","como_corregir":"…"}],"temas_debiles":["…"],${s.diag?'"diagnostico":[{"tema":"…","nivel":"…"}],':''}"mensaje":"…"}`;
-    const r=await jsonCall(p,{modelTier:'complex',images:imgs});
+    const p=`${PERSONA}\n\nRevisa la ${s.diag?'entrega del examen diagnóstico':s.exam?'entrega del examen':'tarea'} de la semana ${w} ("${s.t}"). Te mando ${imgs.length} foto${imgs.length>1?'s':''} de su procedimiento a mano, etiquetadas Hoja 1 a Hoja ${imgs.length}. Revisa TODAS las hojas antes de calificar: un problema puede estar en cualquier hoja, empezar en una y seguir en la siguiente, o venir en desorden. Guíate por el número que ella escribió arriba de cada problema. Problemas asignados:\n${d.tarea.problemas.map(x=>`${x.n}. ${x.enunciado}${x.comprobar?' [debe incluir comprobación escrita]':''}`).join('\n')}\n\nResuelve tú cada problema mentalmente, sin escribir tus soluciones. Luego compara contra lo que ella escribió, línea por línea. Tu respuesta completa es solo el objeto JSON de abajo.\nCriterios estrictos:\n- "resultado_correcto": su resultado final es correcto.\n- "procedimiento_completo": se ven TODOS los pasos necesarios, uno por línea. Si saltó al resultado, o hizo dos o más transformaciones en un solo renglón sin escribirlas, es false aunque el resultado sea correcto. Si el problema exigía comprobación y no está escrita, es false.\n- "intentado": escribió un procedimiento real (no solo copió el enunciado).\n- Si una foto no se lee, falta una hoja o un problema no aparece, márcalo "entregado": false.\n- Si la letra no permite revisar, "legible": false.\n- "hoja": en qué hoja o hojas está ese problema. "nota": si el problema no está bien, en una frase qué falta o qué está mal, señalando el renglón (por ejemplo: "del renglón 2 al 3 quitaste el paréntesis y pasaste el 6 al mismo tiempo").\n${s.diag?'- Es el DIAGNÓSTICO: "intentado" es true si hay procedimiento o si escribió hasta donde llegó con "aquí me atoré". En el mensaje no la regañes por pasos: dile qué temas ya domina y cuáles hay que trabajar.\n':''}- No inventes: si no ves algo, dilo.\n- En "errores" anota CADA error (uno por renglón equivocado) con su "tipo": "signos" (ley de signos o un signo que cambió), "despeje" (pasó mal un término al otro lado), "paso omitido" (se brincó pasos), "aritmética" (cuenta mal hecha), "concepto" (aplicó la regla equivocada), u "otro". En "linea" copia exactamente lo que ella escribió en ese renglón.\n${s.diag?'- Llena "diagnostico" con cada tema y su nivel: "domina", "a medias" o "desde cero".\n':''}"mensaje" para ella: 80 a 160 palabras, en segunda persona, firme y motivador: primero lo que hizo bien y luego exactamente qué corregir. Si aprueba, felicítala sin exagerar.\nResponde con JSON exacto: {"legible":true,"problemas":[{"n":1,"hoja":"1","entregado":true,"intentado":true,"resultado_correcto":true,"procedimiento_completo":true,"nota":""}],"errores":[{"n":1,"tipo":"signos","linea":"…","que_paso":"…","como_corregir":"…"}],"temas_debiles":["…"],${s.diag?'"diagnostico":[{"tema":"…","nivel":"…"}],':''}"mensaje":"…"}`;
+    let r;try{r=await jsonCall(p,{modelTier:'complex',images:imgs,maxTokens:16000,key:'problemas'})}catch(e){if(!(e&&e.code==='invalid_json'))throw e;say('<span class="spin"></span> La respuesta llegó cortada. El Profe Equis está revisando otra vez…');r=await jsonCall(p+'\n\nIMPORTANTE: no escribas soluciones ni explicaciones fuera del JSON. Tu respuesta completa es un solo objeto JSON, breve.',{modelTier:'complex',images:imgs,maxTokens:16000,key:'problemas'})}
     if(!r||typeof r!=='object'||!Array.isArray(r.problemas))throw {code:'invalid_json'};
     const pr=r.problemas,n=d.tarea.problemas.length,byN=k=>pr.find(x=>x&&Number(x.n)===k)||{};
     const okP=x=>{const q=byN(x.n);return q.entregado!==false&&q.resultado_correcto===true&&q.procedimiento_completo===true};
@@ -677,7 +693,7 @@ async function grade(w){
     const allTried=d.tarea.problemas.every(x=>{const q=byN(x.n);return q.entregado!==false&&q.intentado!==false});
     const legible=r.legible!==false;
     const det=d.tarea.problemas.map(x=>{const q=byN(x.n),has=pr.some(y=>y&&Number(y.n)===x.n);const st=!legible?'ilegible':(!has||q.entregado===false)?'falta':q.intentado===false?'en blanco':s.diag?'ok':q.resultado_correcto!==true?'resultado':q.procedimiento_completo!==true?'pasos':'ok';return {n:x.n,s:st,h:String(q.hoja==null?'':q.hoja).slice(0,12),t:String(q.nota||'').slice(0,240)}});
-    const ok=legible&&(s.diag?det.every(x=>x.s==='ok')&&allTried:(cal>=PASS&&allSteps));
+    const ok=s.diag?true:legible&&cal>=PASS&&allSteps;
     const TIPOS=['signos','despeje','paso omitido','aritmética','concepto'];
     const at={at:new Date(now()).toISOString(),calif:cal,aprobada:ok,recuperacion:late,fotos:ids,legible,
       correctos:good,total:n,det,
@@ -686,7 +702,8 @@ async function grade(w){
     if(!ok&&!legible)at.mensaje='No se lee tu letra o las fotos. Vuelve a tomarlas con buena luz, una hoja por foto.\n'+at.mensaje;
     else if(!ok&&!s.diag&&cal>=PASS&&!allSteps)at.mensaje='Tienes resultados correctos, pero te brincaste pasos. Así no se aprueba: reescribe esos problemas con cada paso.\n'+at.mensaje;
     else if(!ok&&!s.diag)at.mensaje=`Llevas ${good} de ${n} problemas bien hechos y completos; necesitas al menos ${Math.ceil(PASS/10*n)}.\n`+at.mensaje;
-    else if(!ok&&s.diag)at.mensaje=`Para aprobar el diagnóstico tienen que aparecer los ${n} problemas, cada uno con procedimiento o con "aquí me atoré". Faltan o están en blanco: ${det.filter(x=>x.s!=='ok').map(x=>x.n).join(', ')}. Agrega esas hojas (o complétalas) y vuelve a entregar todas.\n`+at.mensaje;
+    else if(s.diag&&det.some(x=>x.s!=='ok'))at.mensaje=`Diagnóstico entregado. El revisor no encontró o vio en blanco: ${det.filter(x=>x.s!=='ok').map(x=>x.n).join(', ')}; esos cuentan como temas por trabajar.\n`+at.mensaje;
+    else if(false)at.mensaje=`Para aprobar el diagnóstico tienen que aparecer los ${n} problemas, cada uno con procedimiento o con "aquí me atoré". Faltan o están en blanco: ${det.filter(x=>x.s!=='ok').map(x=>x.n).join(', ')}. Agrega esas hojas (o complétalas) y vuelve a entregar todas.\n`+at.mensaje;
     const patch={intentos:[...(d.intentos||[]),at].slice(-8),temas_debiles:(Array.isArray(r.temas_debiles)?r.temas_debiles:[]).map(x=>String(x).slice(0,80)).slice(0,8)};
     if(s.diag&&Array.isArray(r.diagnostico))patch.diagnostico=r.diagnostico.slice(0,20).map(x=>({tema:String(x&&x.tema||'').slice(0,80),nivel:String(x&&x.nivel||'').slice(0,20)}));
     if(ok){patch.aprobada=true;patch.atiempo=!late;patch.calif=late?0:cal;patch.aprobadaAt=at.at}
@@ -834,7 +851,7 @@ async function renderPanel(){
   <h3>Dónde se equivoca</h3>${tipos.length?`<div class="scroll"><table><thead><tr><th>Tipo de error</th><th style="text-align:right">Tareas</th><th style="text-align:right">Gimnasio</th><th style="text-align:right">Total</th><th style="width:30%"></th></tr></thead><tbody>${tipos.map(([t,a,b,cc])=>`<tr><td><b>${esc(t)}</b></td><td class="n">${a}</td><td class="n">${b}</td><td class="n">${cc}</td><td><div class="bar"><i style="width:${cc/maxT*100}%;background:var(--red)"></i></div></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Todavía no hay errores registrados.</p>'}
   ${gErr.length?`<h4>Últimos errores en el gimnasio</h4>${gErr.map(e=>`<div class="att"><div class="muted">${fmtT(e.at)} · ${e.lad==='S'?'Signos':'Despejes'} nivel ${esc(e.nivel)} · <span class="chip-t">${esc(e.tipo)}</span></div><div><b>${esc(e.q)}</b>${e.T?' (despejar '+esc(e.T)+')':''}</div><ol style="margin:.3em 0">${(e.lineas||[]).map((l,i)=>`<li><span class="m ${i+1===e.paso?'lnbad':''}">${esc(l)}</span></li>`).join('')}</ol><div class="muted">${esc(e.msg)}</div></div>`).join('')}`:''}
   <h3>Semana por semana</h3><div class="scroll"><table class="stack"><thead><tr><th>Sem.</th><th>Tema</th><th>Vence</th><th>Avance</th><th>Estado</th><th>Calif.</th><th>Envíos</th><th>Fotos y errores</th></tr></thead><tbody>
-  ${SY.map((s,i)=>{const w=i+1,d=S[w]||{},e=w<=c?estado(w):'';return `<tr><td>${w}</td><td>${esc(s.t)}</td><td>${fmt(due(w))}</td><td>${w<=c?`Lección ${d.leccion?'✓':'—'}${s.diag?'':` · Práctica ${practN(w)}/${PRACT}`} · ${s.exam||s.diag?'Examen':'Tarea'} ${d.tarea?'✓':'—'}`:''}</td><td>${w<=c?`<span class="st-${e}"><b>${LBL[e]}</b></span>`:'<span class="muted">Futura</span>'}</td><td class="n">${w<=c&&calif(w)!==null?esc(calif(w)):''}</td><td class="n">${(d.intentos||[]).length||''}</td><td>${(d.intentos||[]).length?`<button class="ghost" data-ver="${w}" style="min-height:36px;padding:4px 12px">Ver</button>`:''}</td></tr>`}).join('')}
+  ${SY.map((s,i)=>{const w=i+1,d=S[w]||{},e=w<=c?estado(w):'';return `<tr><td>${w}</td><td>${esc(s.t)}</td><td>${fmt(due(w))}</td><td>${w<=c?`Lección ${d.leccion?'✓':'—'}${s.diag?'':` · Práctica ${practN(w)}/${PRACT}`} · ${s.exam||s.diag?'Examen':'Tarea'} ${d.tarea?'✓':'—'}`:''}</td><td>${w<=c?`<span class="st-${e}"><b>${LBL[e]}</b></span>`:'<span class="muted">Futura</span>'}</td><td class="n">${w<=c&&calif(w)!==null?esc(calif(w)):''}</td><td class="n">${(d.intentos||[]).length||''}</td><td>${(d.intentos||[]).length?`<button class="ghost" data-ver="${w}" style="min-height:36px;padding:4px 12px">Ver</button>`:''}${w<=c&&!d.aprobada&&d.tarea?` <button data-man="${w}" style="min-height:36px;padding:4px 12px">Aprobar a mano</button>`:''}</td></tr>`}).join('')}
   </tbody></table></div>
   ${dg.length?`<h3>Resultado del diagnóstico</h3><table><tbody>${dg.map(x=>`<tr><td>${esc(x.tema)}</td><td><b>${esc(x.nivel)}</b></td></tr>`).join('')}</tbody></table>`:''}
   <h3>Temas débiles detectados</h3>${wk.length?wk.map(([t,n])=>`<div style="margin:8px 0"><div class="row" style="justify-content:space-between"><span>${esc(t)}</span><span class="muted">${n} semana(s)</span></div><div class="bar"><i style="width:${Math.min(100,n/Math.max(...wk.map(x=>x[1]))*100)}%;background:var(--red)"></i></div></div>`).join(''):'<p class="muted">Todavía no hay revisiones.</p>'}
@@ -849,6 +866,12 @@ async function renderPanel(){
   $('#b-bk').onclick=async()=>{const t=await backupJSON(),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download='cuaderno-respaldo-'+todayKey()+'.json';document.body.append(a);a.click();a.remove();$('#bm').textContent='Respaldo descargado.'};
   $('#b-rs').onclick=()=>$('#f-rs').click();
   $('#f-rs').onchange=async()=>{const f=$('#f-rs').files[0];if(!f)return;try{await restoreJSON(await f.text());$('#bm').textContent='Respaldo restaurado.';renderPanel()}catch(e){$('#bm').textContent=e.message;$('#bm').className='err'}};
+  app.querySelectorAll('[data-man]').forEach(b=>b.onclick=()=>{const w=+b.dataset.man,s=SY[w-1],late=now()>due(w);
+    overlay(`<h2>Aprobar a mano la semana ${w}</h2><p>${esc(s.t)}</p>${s.diag?'<p>El diagnóstico queda aprobado y ella pasa a lo que sigue.</p>':`<p>${late?'<b>Ya venció:</b> por las reglas queda con calificación 0, pero se desbloquea lo que sigue.':'Pon la calificación que le das (0 a 10).'}</p>`}<form id="f-man" class="row">${s.diag||late?'':'<input id="m-cal" type="number" min="0" max="10" step="0.1" value="8" aria-label="Calificación" style="max-width:120px">'}<button>Aprobar</button></form><p id="m-msg" class="err"></p>`);
+    $('#f-man').onsubmit=async ev=>{ev.preventDefault();let cal=s.diag?null:late?0:Number(($('#m-cal')||{}).value);if(!s.diag&&!late&&!(cal>=0&&cal<=10)){$('#m-msg').textContent='Calificación de 0 a 10.';return}
+      const d=S[w]||{},at={at:new Date(now()).toISOString(),calif:cal==null?'—':cal,aprobada:true,recuperacion:late,manual:true,fotos:[],legible:true,mensaje:'Aprobada a mano por papá.'};
+      try{await save(w,{intentos:[...(d.intentos||[]),at].slice(-8),aprobada:true,atiempo:!late,calif:s.diag?(d.calif??null):cal,aprobadaAt:at.at,manual:true});const o=$('#ov');if(o)o.remove();renderPanel()}catch(e){$('#m-msg').textContent='No se pudo guardar.'}};
+  });
   app.querySelectorAll('[data-ver]').forEach(b=>b.onclick=()=>{const w=+b.dataset.ver;overlay(`<h2>Semana ${w}: ${esc(SY[w-1].t)}</h2>${attemptsHTML(w)}`)});
   $('#f-chg').onsubmit=async ev=>{ev.preventDefault();const cm=$('#cm');if(await sha($('#op').value.trim())!==cfg.pin){cm.textContent='El PIN actual no es correcto.';return}const v=$('#np').value.trim();if(!/^\d{4,8}$/.test(v)){cm.textContent='Usa de 4 a 8 dígitos.';return}try{cfg={...cfg,pin:await sha(v)};await db.doc('config/app').set(cfg);cm.textContent='PIN cambiado.'}catch(e){cm.textContent='No se pudo cambiar.'}};
 }
