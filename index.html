@@ -286,7 +286,7 @@ function reqFor(dias,key){
 
 // ===== APP =====
 // ===== VERSIÓN GITHUB: guardado en esta compu (IndexedDB), Claude con la API key de papá y hora de internet =====
-const VERSION='1.1';
+const VERSION='1.2';
 const _DN=()=>Date.now();
 let tOff=0;try{tOff=Number(localStorage.getItem('ca-toff'))||0}catch(e){}
 const now=()=>_DN()+tOff;
@@ -540,11 +540,11 @@ function tareaHTML(w){
     ${s.diag?'<li><b>Si no sabes cómo seguir,</b> escribe hasta donde llegaste y abajo pon <b>"aquí me atoré"</b>. En el diagnóstico eso cuenta; lo único que no cuenta es dejarlo en blanco.</li>':'<li><b>Si dice "comprobación obligatoria",</b> escribe <b>Comprobación:</b> y sustituye tu resultado en el problema original.</li>'}</ol>
     <div class="ej"><div><b class="st-aprobada">Así sí</b><pre>Problema 3\n−3(2 − x) = 12\n−6 + 3x = 12\n3x = 12 + 6\n3x = 18\nx = 18/3\n[ x = 6 ]\nComprobación:\n−3(2 − 6) = −3(−4) = 12 ✓</pre></div><div><b class="err">Así no</b><pre>Problema 3\n−3(2 − x) = 12\nx = 6</pre><p class="muted" style="margin:0">El 6 está bien, pero se brincó cuatro renglones: no cuenta.</p></div></div>
     <p><b>Para aprobar:</b> ${s.diag?`tienen que aparecer los ${d.tarea.problemas.length} problemas, cada uno con procedimiento o con "aquí me atoré". En el diagnóstico no importa si el resultado está mal: sirve para saber dónde estás.`:`${PASS} o más problemas correctos y con todos sus renglones.`} Puedes corregir y volver a entregar las veces que quieras hasta el ${fmt(due(w))} a las 23:59.</p>
-    <p style="margin-bottom:0"><b>Fotos:</b> una hoja por foto, de frente, con luz y con la hoja completa. Agrégalas una por una con el botón y, antes de entregar, revisa que estén <b>todas</b> tus hojas (máximo ${imgMax}).</p></div>`;
+    <p style="margin-bottom:0"><b>Fotos:</b> una hoja por foto, de frente, con luz y con la hoja completa. Con <b>Subir foto o fotos</b> subes la primera (o varias de golpe) y con <b>Subir más fotos</b> agregas las que falten. Antes de entregar revisa que estén <b>todas</b> tus hojas (máximo ${imgMax}).</p></div>`;
     if(late)h+=`<div class="box alert"><b>Fuera de fecha.</b> La calificación de esta semana ya es 0. Entregar ahora no la cambia, pero es obligatorio para desbloquear lo que sigue.</div>`;
     const can=sample&&imgMax>0&&assets;
     h+=`<h4>Fotos de tus hojas</h4><input type="file" id="pics" accept="image/jpeg,image/png,image/webp" multiple hidden ${can?'':'disabled'}>
-    <div class="row"><button type="button" class="ghost" id="b-add" ${can?'':'disabled'}>${(pics[w]||[]).length?'Agregar otra foto':'Agregar foto'}</button><span id="pc" class="muted">${(pics[w]||[]).length} de máximo ${imgMax} hojas</span></div><div class="thumbs" id="th"></div>
+    <div class="row"><button type="button" id="b-add1" ${can&&!(pics[w]||[]).length?'':'disabled'}>Subir foto o fotos</button><button type="button" class="ghost" id="b-add" ${can&&(pics[w]||[]).length?'':'disabled'}>Subir más fotos</button><span id="pc" class="muted">${(pics[w]||[]).length} de máximo ${imgMax} hojas</span></div><div class="thumbs" id="th"></div>
     <button id="b-env" data-can="${can?1:0}" ${can&&(pics[w]||[]).length?'':'disabled'}>${late?'Entregar (fuera de fecha)':'Entregar para revisión'}</button> <span id="env-msg" class="muted"></span>`;
     if(!can)h+=`<p class="err">${!sample?'Claude no está disponible en este visor.':!assets?'Este visor no puede guardar fotos. Usa la app instalada o abre el Cuaderno desde Claude con la cuenta dueña.':'Este visor no puede enviar fotos a Claude. Usa la app instalada en la computadora.'}</p>`;
   }
@@ -559,7 +559,7 @@ function bindWeek(w){
   const bs=$('#b-start');if(bs)bs.onclick=()=>tutorSend(w,'Estoy lista. Dame el ejercicio 1.');
   const f=$('#f-tut');if(f)f.onsubmit=ev=>{ev.preventDefault();const ta=$('#t-in');const t=ta.value.trim();if(t)tutorSend(w,t)};
   const ta=$('#t-in');if(ta)ta.onkeydown=ev=>{if(ev.key==='Enter'&&(ev.ctrlKey||ev.metaKey)){ev.preventDefault();f.requestSubmit()}};
-  const pi=$('#pics'),ba=$('#b-add');if(ba&&pi)ba.onclick=()=>{pi.value='';pi.click()};
+  const pi=$('#pics'),ba=$('#b-add'),b1=$('#b-add1');if(pi){if(ba)ba.onclick=()=>{pi.value='';pi.click()};if(b1)b1.onclick=()=>{pi.value='';pi.click()}}
   if(pi)pi.onchange=()=>{const cur=pics[w]||[],add=[...pi.files],room=Math.max(0,imgMax-cur.length);pics[w]=cur.concat(add.slice(0,room));showPics(w);const m=$('#env-msg');if(m){m.textContent=add.length>room?`Ya tienes el máximo de ${imgMax} hojas: no se agregaron ${add.length-room}.`:'';m.className=add.length>room?'err':'muted'}};
   const be=$('#b-env');if(be)be.onclick=()=>grade(w);
   showPics(w);bindThumbs(app);
@@ -567,7 +567,7 @@ function bindWeek(w){
 }
 function showPics(w){const th=$('#th');if(!th)return;th.innerHTML='';const l=pics[w]=pics[w]||[];
   l.forEach((fl,i)=>{const f=document.createElement('figure');f.className='pic';const im=document.createElement('img');im.alt='Hoja '+(i+1);im.src=URL.createObjectURL(fl);const c=document.createElement('figcaption');c.textContent='Hoja '+(i+1);const x=document.createElement('button');x.type='button';x.className='ghost';x.textContent='Quitar';x.onclick=()=>{l.splice(i,1);showPics(w)};f.append(im,c,x);th.append(f)});
-  const pc=$('#pc');if(pc)pc.textContent=l.length+' de máximo '+imgMax+' hojas';const ba=$('#b-add');if(ba){ba.textContent=l.length?'Agregar otra foto':'Agregar foto';ba.disabled=l.length>=imgMax}
+  const pc=$('#pc');if(pc)pc.textContent=l.length+' de máximo '+imgMax+' hojas';const okc=($('#b-env')||{dataset:{}}).dataset.can==='1',b1=$('#b-add1'),ba=$('#b-add');if(b1)b1.disabled=!okc||l.length>0;if(ba)ba.disabled=!okc||!l.length||l.length>=imgMax;
   const be=$('#b-env');if(be&&!busy['g'+w])be.disabled=be.dataset.can!=='1'||!l.length}
 
 // ---------- Claude: lección ----------
