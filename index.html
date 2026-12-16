@@ -225,13 +225,14 @@ function checkProblem(pr,text){
   if(!lines.length)return bad(0,'No escribiste nada.','pasos');
   if(lines.length>25)return bad(0,'Son demasiadas líneas. Escribe solo los pasos necesarios.','otro');
   const norm=x=>String(x).replace(/\s+/g,'').replace(/[−–—‐]/g,'-').replace(/[×·•∙⋅*]/g,'');
-  for(let i=0;i<lines.length;i++){const prev=i?lines[i-1]:pr.q;if(norm(lines[i])===norm(prev))return bad(i+1,`Paso ${i+1}: repetiste ${i?'la línea anterior':'el ejercicio'}. Cada paso tiene que cambiar algo.`,'pasos')}
+  const rep=i=>norm(lines[i])===norm(i?lines[i-1]:pr.q)?bad(i+1,`Paso ${i+1}: repetiste ${i?'la línea anterior':'el ejercicio'}. Cada paso tiene que cambiar algo.`,'pasos'):null;
   try{
     if(L.k==='num'||L.k==='alg'){
       const orig=parse(pr.q),vs=L.k==='alg'?['x']:[];
       const envs=L.k==='alg'?[{x:1.7},{x:-2.3},{x:3.1}]:[{}];
       const want=envs.map(e=>ev(orig,e));
       for(let i=0;i<lines.length;i++){
+        if(rep(i))return rep(i);
         if(lines[i].includes('='))return bad(i+1,`Paso ${i+1}: aquí no se usa "=". Escribe solo la expresión de cada paso, una por línea.`,'otro');
         let tr;try{tr=parse(lines[i])}catch(e){return bad(i+1,`Paso ${i+1}: ${e.message}.`,'otro')}
         for(const v of vars(lines[i]))if(!vs.includes(v))return bad(i+1,(v==='x'||v==='X')&&L.k==='num'?`Paso ${i+1}: para multiplicar usa · o * (la x es una letra, no el signo de por).`:`Paso ${i+1}: la letra "${v}" no está en el ejercicio.`,'otro');
@@ -256,6 +257,7 @@ function checkProblem(pr,text){
     const envs=[0,1,2].map(i=>{const e={};others.forEach((v,j)=>e[v]=[2.7,3.4,1.9,4.3,5.1,6.2][(j+i*2)%6]+i*0.37);return e});
     const sols=envs.map(e=>{const a=f0({...e,[T]:0}),b=f0({...e,[T]:1});return -a/(b-a)});
     for(let i=0;i<lines.length;i++){
+      if(rep(i))return rep(i);
       let f;try{f=eqF(lines[i])}catch(e){return bad(i+1,`Paso ${i+1}: ${e.message}.`,'otro')}
       for(const v of vars(lines[i]))if(v!==T&&!others.includes(v))return bad(i+1,`Paso ${i+1}: la letra "${v}" no está en el ejercicio.`,'otro');
       let okAll=true,keeps=true;
@@ -286,7 +288,7 @@ function reqFor(dias,key){
 
 // ===== APP =====
 // ===== VERSIÓN GITHUB: guardado en esta compu (IndexedDB), Claude con la API key de papá y hora de internet =====
-const VERSION='1.4';
+const VERSION='1.5';
 const _DN=()=>Date.now();
 let tOff=0;try{tOff=Number(localStorage.getItem('ca-toff'))||0}catch(e){}
 const now=()=>_DN()+tOff;
@@ -350,7 +352,7 @@ const keyBoxHTML=()=>`<h3>Conexión con Claude</h3>${PREVIEW?'<div class="box go
   <form id="f-key" class="row"><input id="k-key" type="password" autocomplete="off" spellcheck="false" placeholder="${getKey()?'Pega otra API key para cambiarla':'API key de Anthropic (sk-ant-…)'}" aria-label="API key"><button>Guardar</button><button type="button" class="ghost" id="b-ktest">Probar conexión</button></form><p id="km" class="muted"></p></div>`;
 // --- respaldo ---
 async function backupJSON(){const docs={};Object.keys(MEM).forEach(k=>docs[k]=MEM[k]);return JSON.stringify({app:'Cuaderno de Álgebra',version:VERSION,fecha:new Date(now()).toISOString(),docs},null,1)}
-async function restoreJSON(txt){const j=JSON.parse(txt);if(!j||j.app!=='Cuaderno de Álgebra'||!j.docs||typeof j.docs!=='object')throw new Error('Ese archivo no es un respaldo del Cuaderno.');for(const [k,v] of Object.entries(j.docs)){if(!/^(semanas\/w\d\d|gimnasio\/estado|config\/app)$/.test(k))continue;await IDB.tx('docs','readwrite',s=>s.put(v,k));MEM[k]=v;fire(k)}}
+async function restoreJSON(txt){let j=null;try{j=JSON.parse(txt)}catch(e){}if(!j||j.app!=='Cuaderno de Álgebra'||!j.docs||typeof j.docs!=='object')throw new Error('Ese archivo no es un respaldo del Cuaderno.');for(const [k,v] of Object.entries(j.docs)){if(!/^(semanas\/w\d\d|gimnasio\/estado|config\/app)$/.test(k))continue;await IDB.tx('docs','readwrite',s=>s.put(v,k));MEM[k]=v;fire(k)}}
 // --- app instalada ---
 let installEv=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e;const s=$('#dsk');if(s&&!$('#b-inst')){const b=document.createElement('button');b.id='b-inst';b.className='ghost';b.textContent='Instalar como app';b.onclick=async()=>{try{installEv.prompt();await installEv.userChoice}catch(e){}installEv=null;b.remove()};s.prepend(b)}});
 
@@ -397,6 +399,7 @@ function left(w){const ms=due(w)-now();if(ms<=0)return 'venció';const d=Math.fl
 let db=null,assets=null,sample=null,imgMax=0,S={},G=null,cfg=null,loaded=false,sel=null,panelOpen=false,busy={},pics={};
 let gymCur=null,gymRes=null,gymLad='S',gymText='';
 const isBusy=()=>Object.values(busy).some(Boolean);
+const onWeek=()=>!['#gimnasio','#plan','#panel'].includes(location.hash),GM={};
 const typing=()=>{const a=document.activeElement;return !!a&&(a.tagName==='TEXTAREA'||(a.tagName==='INPUT'&&a.type!=='file'))};
 const ERRMSG=e=>({no_key:'Falta conectar a Claude. Papá lo configura en Panel de papá.',bad_key:'La clave de Claude no es válida. Papá la revisa en Panel de papá.',no_credit:'La cuenta de Claude de papá se quedó sin saldo. Avísale.',overloaded:'Claude está saturado en este momento. Intenta en unos minutos.',offline:'Sin internet. Revisa tu conexión e intenta de nuevo.'})[e&&e.code]||ERRMSG0(e);
 const ERRMSG0=e=>{const c=e&&e.code;return c==='rate_limited'?'Se alcanzó el límite de uso de Claude por ahora. Espera unos minutos y vuelve a intentar.':c==='not_granted'||c==='sampling_disabled'?'Claude no tiene permiso en esta app. Ábrela de nuevo y acepta el permiso cuando lo pida.':c==='session_expired'?'La sesión de Claude expiró: vuelve a iniciar sesión.':c==='image_rejected'?'Una de las fotos no se pudo usar. Tómala otra vez en JPG o PNG.':c==='images_unavailable'?'Este visor no puede enviar fotos a Claude. Usa la app instalada en la computadora.':c==='refused'?'Claude no quiso procesar esto. Revisa que las fotos sean solo de tu cuaderno.':c==='invalid_json'||c==='empty_completion'?'La respuesta llegó incompleta. Intenta de nuevo.':'No se pudo completar. Revisa tu internet e intenta de nuevo.'};
@@ -507,7 +510,7 @@ function renderWeek(){
    <ul class="steps"><li class="${L1?'done':'now'}">1 · Lección${L1?' ✓':''}</li>${s.diag?'':`<li class="${P2?'done':L1?'now':''}">2 · Práctica ${practN(w)}/${PRACT}${P2?' ✓':''}</li>`}<li class="${T3?'done':(L1&&P2)?'now':''}">${s.diag?'2':'3'} · ${s.exam||s.diag?'Examen':'Tarea'}${T3?' ✓':''}</li></ul>
    <ul class="chips">${s.temas.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
    <p class="tip"><b>Cómo comprobar esta semana:</b> ${esc(s.comp)}</p>
-   <h3>1 · ${isGuide(s)?'Guía de repaso':s.diag?'Instrucciones':'Lección'}</h3><div id="lec">${L1?`<div class="lesson">${md(d.leccion)}</div>`:`<p>${s.diag?'Lee las instrucciones antes de empezar.':isGuide(s)?'Repaso de todo lo que entra al examen, con ejemplos de nivel examen.':'Explicación del tema con ejemplos resueltos paso a paso, de básico a nivel examen.'}</p><button id="b-lec" ${sample?'':'disabled'}>Abrir ${s.diag?'instrucciones':isGuide(s)?'guía de repaso':'lección'}</button>${sample?'':'<p class="err">Claude no está disponible en este visor.</p>'}`}</div>
+   <h3>1 · ${isGuide(s)?'Guía de repaso':s.diag?'Instrucciones':'Lección'}</h3><div id="lec">${L1?`<div class="lesson">${md(d.leccion)}</div>`:busy['l'+w]?'<p class="muted"><span class="spin"></span> El Profe Equis está escribiendo… (puede tardar un minuto)</p><div class="lesson" id="lt"></div>':`<p>${s.diag?'Lee las instrucciones antes de empezar.':isGuide(s)?'Repaso de todo lo que entra al examen, con ejemplos de nivel examen.':'Explicación del tema con ejemplos resueltos paso a paso, de básico a nivel examen.'}</p><button id="b-lec" ${sample?'':'disabled'}>Abrir ${s.diag?'instrucciones':isGuide(s)?'guía de repaso':'lección'}</button>${sample?'':'<p class="err">Claude no está disponible en este visor.</p>'}`}</div>
    ${s.diag?'':practHTML(w)}
    <h3>${s.diag?'2':'3'} · ${s.exam||s.diag?'Examen':'Tarea'} en papel</h3><div id="tar">${tareaHTML(w)}</div>
   </div></div>`;
@@ -519,7 +522,7 @@ function practHTML(w){
   const chat=d.chat||[];
   return `<h3>2 · Práctica guiada con el Profe Equis · ${n}/${PRACT}</h3>
   <p class="muted">${n>=PRACT?'Práctica completa. Puedes seguir practicando si quieres.':`El Profe te pone ${PRACT} ejercicios, de intermedio a nivel examen. Tú escribes cada paso; él te detiene si te brincas uno. La tarea se abre al completar los ${PRACT}.`}</p>
-  <div class="chat" id="chat">${chat.map(m=>`<div class="msg ${m.r==='u'?'me':'ai'}">${m.r==='u'?esc(m.t).replace(/\n/g,'<br>'):md(m.t)+(m.c?'<div class="done-stamp">Ejercicio completo ✓</div>':'')}</div>`).join('')}</div>
+  <div class="chat" id="chat">${chat.map(m=>`<div class="msg ${m.r==='u'?'me':'ai'}">${m.r==='u'?esc(m.t).replace(/\n/g,'<br>'):md(m.t)+(m.c?'<div class="done-stamp">Ejercicio completo ✓</div>':'')}</div>`).join('')}${busy['c'+w]?'<div class="msg ai"><span class="spin"></span> pensando…</div>':''}</div>
   ${chat.length?'':`<button id="b-start" ${sample?'':'disabled'}>Empezar la práctica</button>`}
   <form id="f-tut" class="row" style="${chat.length?'':'display:none'}"><textarea id="t-in" placeholder="Escribe tu siguiente paso (o varios, uno por línea)…" aria-label="Mensaje al Profe Equis"></textarea><button ${sample?'':'disabled'}>Enviar</button></form><p id="t-msg" class="muted"></p>`;
 }
@@ -529,6 +532,7 @@ function tareaHTML(w){
   if(!d.tarea){
     if(!lessonDone(w))return `<div class="lock">Se abre cuando abras ${s.diag?'las instrucciones':'la lección'}.</div>`;
     if(!practDone(w))return `<div class="lock">Se abre cuando completes la práctica guiada (${practN(w)}/${PRACT}).</div>`;
+    if(busy['t'+w])return '<p class="muted"><span class="spin"></span> Armando tus problemas… (puede tardar un minuto)</p>';
     return `<p>${late?'Esta semana ya venció. Igual tienes que terminarla para seguir.':`Al generarla, tienes hasta el ${fmt(due(w))} a las 23:59.`}</p><button id="b-tar" ${sample?'':'disabled'}>Generar ${s.exam||s.diag?'examen':'tarea'}</button>`;
   }
   h+=`<p>${esc(d.tarea.instrucciones||'')}</p><ol class="probs">${d.tarea.problemas.map(p=>`<li>${p.nivel?`<span class="lvl">${esc(p.nivel)}</span>`:''}${esc(p.enunciado)}${p.comprobar?' <b class="hl">(comprobación obligatoria)</b>':''}</li>`).join('')}</ol>`;
@@ -541,12 +545,12 @@ function tareaHTML(w){
     ${s.diag?'<li><b>Si no sabes cómo seguir,</b> escribe hasta donde llegaste y abajo pon <b>"aquí me atoré"</b>. En el diagnóstico eso cuenta; lo único que no cuenta es dejarlo en blanco.</li>':'<li><b>Si dice "comprobación obligatoria",</b> escribe <b>Comprobación:</b> y sustituye tu resultado en el problema original.</li>'}</ol>
     <div class="ej"><div><b class="st-aprobada">Así sí</b><pre>Problema 3\n−3(2 − x) = 12\n−6 + 3x = 12\n3x = 12 + 6\n3x = 18\nx = 18/3\n[ x = 6 ]\nComprobación:\n−3(2 − 6) = −3(−4) = 12 ✓</pre></div><div><b class="err">Así no</b><pre>Problema 3\n−3(2 − x) = 12\nx = 6</pre><p class="muted" style="margin:0">El 6 está bien, pero se brincó cuatro renglones: no cuenta.</p></div></div>
     <p><b>Para aprobar:</b> ${s.diag?`tienen que aparecer los ${d.tarea.problemas.length} problemas, cada uno con procedimiento o con "aquí me atoré". En el diagnóstico no importa si el resultado está mal: sirve para saber dónde estás.`:`${PASS} o más problemas correctos y con todos sus renglones.`} Puedes corregir y volver a entregar las veces que quieras hasta el ${fmt(due(w))} a las 23:59.</p>
-    <p style="margin-bottom:0"><b>Fotos:</b> una hoja por foto, de frente, con luz y con la hoja completa. Con <b>Subir foto o fotos</b> subes la primera (o varias de golpe) y con <b>Subir más fotos</b> agregas las que falten. Antes de entregar revisa que estén <b>todas</b> tus hojas (máximo ${imgMax}).</p></div>`;
+    <p style="margin-bottom:0"><b>Fotos:</b> una hoja por foto, de frente, con luz y con la hoja completa. Con <b>Subir foto o fotos</b> subes la primera (o varias de golpe) y con <b>Subir más fotos</b> agregas las que falten. Antes de entregar revisa que estén <b>todas</b> tus hojas (máximo ${imgMax}). Tus hojas se quedan guardadas aunque cierres el Cuaderno.</p></div>`;
     if(late)h+=`<div class="box alert"><b>Fuera de fecha.</b> La calificación de esta semana ya es 0. Entregar ahora no la cambia, pero es obligatorio para desbloquear lo que sigue.</div>`;
     const can=sample&&imgMax>0&&assets;
-    h+=`<h4>Fotos de tus hojas</h4><input type="file" id="pics" accept="image/jpeg,image/png,image/webp" multiple hidden ${can?'':'disabled'}>
+    h+=`<h4>Fotos de tus hojas</h4>${(d.intentos||[]).length?'<p class="tip">Aquí siguen las hojas de tu última entrega. Quita solo las que vas a rehacer, sube las nuevas y vuelve a entregar: el Profe Equis revisa todas juntas.</p>':''}<input type="file" id="pics" accept="image/jpeg,image/png,image/webp" multiple hidden ${can?'':'disabled'}>
     <div class="row"><button type="button" id="b-add1" ${can&&!(pics[w]||[]).length?'':'disabled'}>Subir foto o fotos</button><button type="button" class="ghost" id="b-add" ${can&&(pics[w]||[]).length?'':'disabled'}>Subir más fotos</button><span id="pc" class="muted">${(pics[w]||[]).length} de máximo ${imgMax} hojas</span></div><div class="thumbs" id="th"></div>
-    <button id="b-env" data-can="${can?1:0}" ${can&&(pics[w]||[]).length?'':'disabled'}>${late?'Entregar (fuera de fecha)':'Entregar para revisión'}</button> <span id="env-msg" class="muted"></span>`;
+    <button id="b-env" data-can="${can?1:0}" ${can&&(pics[w]||[]).length&&!busy['g'+w]?'':'disabled'}>${late?'Entregar (fuera de fecha)':'Entregar para revisión'}</button> <span id="env-msg" class="muted">${busy['g'+w]&&GM[w]?GM[w]:''}</span>`;
     if(!can)h+=`<p class="err">${!sample?'Claude no está disponible en este visor.':!assets?'Este visor no puede guardar fotos. Usa la app instalada o abre el Cuaderno desde Claude con la cuenta dueña.':'Este visor no puede enviar fotos a Claude. Usa la app instalada en la computadora.'}</p>`;
   }
   if((d.intentos||[]).length)h+=`<h4>Revisiones (${d.intentos.length})</h4>`+attemptsHTML(w);
@@ -561,15 +565,29 @@ function bindWeek(w){
   const f=$('#f-tut');if(f)f.onsubmit=ev=>{ev.preventDefault();const ta=$('#t-in');const t=ta.value.trim();if(t)tutorSend(w,t)};
   const ta=$('#t-in');if(ta)ta.onkeydown=ev=>{if(ev.key==='Enter'&&(ev.ctrlKey||ev.metaKey)){ev.preventDefault();f.requestSubmit()}};
   const pi=$('#pics'),ba=$('#b-add'),b1=$('#b-add1');if(pi){if(ba)ba.onclick=()=>{pi.value='';pi.click()};if(b1)b1.onclick=()=>{pi.value='';pi.click()}}
-  if(pi)pi.onchange=()=>{const cur=pics[w]||[],add=[...pi.files],room=Math.max(0,imgMax-cur.length);pics[w]=cur.concat(add.slice(0,room));showPics(w);const m=$('#env-msg');if(m){m.textContent=add.length>room?`Ya tienes el máximo de ${imgMax} hojas: no se agregaron ${add.length-room}.`:'';m.className=add.length>room?'err':'muted'}};
+  if(pi)pi.onchange=async()=>{const cur=pics[w]=pics[w]||[],add=[...pi.files],room=Math.max(0,imgMax-cur.length),take=add.slice(0,room),m=$('#env-msg');if(m&&take.length){m.innerHTML='<span class="spin"></span> Guardando tus hojas…';m.className='muted'}
+    busy['p'+w]=(busy['p'+w]||0)+1;['#b-env','#b-add','#b-add1'].forEach(k=>{const b=$(k);if(b)b.disabled=true});
+    let bad=0;try{for(const f of take){if(cur.length>=imgMax)break;try{const b=await shrink(f);b._sh=true;try{b._bid=(await localAssets.upload(b)).id}catch(e){}cur.push(b)}catch(e){bad++}}}finally{busy['p'+w]--}
+    keepPics(w);if(sel===w)showPics(w);const mm=$('#env-msg');if(mm){const t=[add.length>room?`Ya tienes el máximo de ${imgMax} hojas: no se agregaron ${add.length-room}.`:'',bad?`${bad===1?'Una foto no se pudo abrir':bad+' fotos no se pudieron abrir'}: tómala${bad>1?'s':''} otra vez.`:''].filter(Boolean).join(' ');mm.textContent=t;mm.className=t?'err':'muted'}};
   const be=$('#b-env');if(be)be.onclick=()=>grade(w);
-  showPics(w);bindThumbs(app);
+  showPics(w);loadPics(w);bindThumbs(app);
   const ch=$('#chat');if(ch&&ch.lastElementChild&&w===sel&&busy.scroll){ch.lastElementChild.scrollIntoView({block:'nearest'});busy.scroll=0}
 }
 function showPics(w){const th=$('#th');if(!th)return;th.innerHTML='';const l=pics[w]=pics[w]||[];
-  l.forEach((fl,i)=>{const f=document.createElement('figure');f.className='pic';const im=document.createElement('img');im.alt='Hoja '+(i+1);im.src=URL.createObjectURL(fl);const c=document.createElement('figcaption');c.textContent='Hoja '+(i+1);const x=document.createElement('button');x.type='button';x.className='ghost';x.textContent='Quitar';x.onclick=()=>{l.splice(i,1);showPics(w)};f.append(im,c,x);th.append(f)});
-  const pc=$('#pc');if(pc)pc.textContent=l.length+' de máximo '+imgMax+' hojas';const okc=($('#b-env')||{dataset:{}}).dataset.can==='1',b1=$('#b-add1'),ba=$('#b-add');if(b1)b1.disabled=!okc||l.length>0;if(ba)ba.disabled=!okc||!l.length||l.length>=imgMax;
-  const be=$('#b-env');if(be&&!busy['g'+w])be.disabled=be.dataset.can!=='1'||!l.length}
+  l.forEach((fl,i)=>{const f=document.createElement('figure');f.className='pic';const im=document.createElement('img');im.alt='Hoja '+(i+1);im.src=URL.createObjectURL(fl);const c=document.createElement('figcaption');c.textContent='Hoja '+(i+1);const x=document.createElement('button');x.type='button';x.className='ghost';x.textContent='Quitar';x.onclick=()=>{l.splice(i,1);keepPics(w);showPics(w)};f.append(im,c,x);th.append(f)});
+  const pc=$('#pc');if(pc)pc.textContent=l.length+' de máximo '+imgMax+' hojas';const okc=($('#b-env')||{dataset:{}}).dataset.can==='1'&&!busy['p'+w],b1=$('#b-add1'),ba=$('#b-add');if(b1)b1.disabled=!okc||l.length>0;if(ba)ba.disabled=!okc||!l.length||l.length>=imgMax;
+  const be=$('#b-env');if(be&&!busy['g'+w])be.disabled=!okc||!l.length}
+
+// v1.5: las hojas elegidas se guardan en la compu hasta que la tarea quede aprobada: no se pierden al cerrar el Cuaderno ni después de una revisión.
+const DRK=w=>'ca-hojas-'+w;
+function keepPics(w){try{const ids=(pics[w]||[]).map(f=>f&&f._bid).filter(Boolean);if(ids.length)localStorage.setItem(DRK(w),JSON.stringify(ids));else localStorage.removeItem(DRK(w))}catch(e){}}
+async function loadPics(w){
+  if((pics[w]||[]).length||(S[w]||{}).aprobada||!IDB.db)return;
+  let ids=[];try{ids=JSON.parse(localStorage.getItem(DRK(w))||'[]')}catch(e){}
+  if(!Array.isArray(ids)||!ids.length)return;
+  const l=[];for(const id of ids){try{const b=await IDB.tx('blobs','readonly',st=>st.get(id));if(b){b._sh=true;b._bid=id;l.push(b)}}catch(e){}}
+  if(l.length&&!(pics[w]||[]).length){pics[w]=l;if(sel===w)showPics(w)}
+}
 
 // ---------- Claude: lección ----------
 async function genLesson(w){
@@ -584,7 +602,7 @@ async function genLesson(w){
     const r=await sample(p,{modelTier:'complex',onText:({text})=>{const lt=$('#lt');if(lt)lt.innerHTML=md(text)}});
     if(!r||!String(r.text||'').trim())throw {code:'empty_completion'};
     await save(w,{leccion:String(r.text).slice(0,30000),leccionAt:new Date(now()).toISOString()});
-    busy['l'+w]=0;busy.scroll=0;renderWeek();
+    busy['l'+w]=0;busy.scroll=0;if(onWeek())renderWeek();
   }catch(e){busy['l'+w]=0;const b=$('#lec');if(b){b.innerHTML=`<p class="err">${esc(ERRMSG(e))}</p><button id="b-lec">Intentar de nuevo</button>`;$('#b-lec').onclick=()=>genLesson(w)}}
 }
 async function jsonCall(p,opts){
@@ -628,7 +646,7 @@ async function tutorSend(w,txt){
     if(text.includes(MARK)&&n<PRACT){let lines=0;for(let i=chat.length-1;i>=0;i--){if(chat[i].r==='a'&&chat[i].c)break;if(chat[i].r==='u')lines+=String(chat[i].t).split('\n').filter(x=>x.trim()).length}if(lines>=3){n++;msgA.c=1}}
     chat.push(msgA);
     await save(w,{chat:chat.slice(-40),practica:n});
-    busy['c'+w]=0;busy.scroll=1;renderWeek();
+    busy['c'+w]=0;busy.scroll=1;if(onWeek())renderWeek();
     if(n>done&&n>=PRACT){const t=$('#tar');if(t)t.scrollIntoView({block:'start'})}
   }catch(e){busy['c'+w]=0;ai.innerHTML=`<span class="err">${esc(ERRMSG(e))}</span>`;if(ta)ta.value=txt}
 }
@@ -655,7 +673,7 @@ async function genTarea(w){
     if(arr.length<Math.ceil(nP*0.8))throw {code:'invalid_json'};
     const problemas=arr.slice(0,nP).map((x,i)=>({n:i+1,nivel:String(x.nivel||'').slice(0,20),tema:String(x.tema||'').slice(0,120),enunciado:String(x.enunciado).slice(0,1500),comprobar:!!x.comprobar}));
     await save(w,{tarea:{instrucciones:String(t.instrucciones||'').slice(0,400),problemas,generada:new Date(now()).toISOString()}});
-    busy['t'+w]=0;renderWeek();
+    busy['t'+w]=0;if(onWeek())renderWeek();
   }catch(e){busy['t'+w]=0;const b=$('#tar');if(b){b.innerHTML=`<p class="err">${esc(ERRMSG(e))}</p><button id="b-tar">Intentar de nuevo</button>`;$('#b-tar').onclick=()=>genTarea(w)}}
 }
 
@@ -668,9 +686,9 @@ async function shrink(file){
   const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.88));if(!b)throw new Error('no se pudo preparar la foto');return b;
 }
 async function grade(w){
-  const files=pics[w]||[],msg=$('#env-msg'),btn=$('#b-env');
-  const say=(t,cls)=>{if(msg){msg.innerHTML=t;msg.className=cls||'muted'}};
-  if(busy['g'+w])return;
+  const files=(pics[w]||[]).slice(),btn=$('#b-env');
+  const say=(t,cls)=>{GM[w]=t;const msg=$('#env-msg');if(msg){msg.innerHTML=t;msg.className=cls||'muted'}};
+  if(busy['g'+w]||busy['p'+w])return;
   if(!gymOK()){renderWeek();return}
   if(!files.length){say('Sube al menos una foto.','err');return}
   if(!assets||!sample){say('Este visor no puede entregar. Usa la app instalada.','err');return}
@@ -680,19 +698,29 @@ async function grade(w){
   try{
     say('<span class="spin"></span> Preparando y guardando fotos…');
     const imgs=[],ids=[];
-    for(const f of files){let b;try{b=await shrink(f)}catch(e){throw {code:'image_rejected'}}imgs.push(b);const u=await assets.upload(b,{type:'image/jpeg'});ids.push(u.id)}
+    for(const f of files){let b=f;if(!f._sh){try{b=await shrink(f)}catch(e){throw {code:'image_rejected'}}}imgs.push(b);let id=f._bid;if(!id){const u=await assets.upload(b,{type:'image/jpeg'});id=u.id}ids.push(id)}
     say('<span class="spin"></span> El Profe Equis está revisando cada línea… (1 a 3 minutos)');
     const d=S[w];
-    const p=`${PERSONA}\n\nRevisa la ${s.diag?'entrega del examen diagnóstico':s.exam?'entrega del examen':'tarea'} de la semana ${w} ("${s.t}"). Te mando ${imgs.length} foto${imgs.length>1?'s':''} de su procedimiento a mano, etiquetadas Hoja 1 a Hoja ${imgs.length}. Revisa TODAS las hojas antes de calificar: un problema puede estar en cualquier hoja, empezar en una y seguir en la siguiente, o venir en desorden. Guíate por el número que ella escribió arriba de cada problema. Problemas asignados:\n${d.tarea.problemas.map(x=>`${x.n}. ${x.enunciado}${x.comprobar?' [debe incluir comprobación escrita]':''}`).join('\n')}\n\nResuelve tú cada problema mentalmente, sin escribir tus soluciones. Luego compara contra lo que ella escribió, línea por línea. Tu respuesta completa es solo el objeto JSON de abajo.\nCriterios estrictos:\n- "resultado_correcto": su resultado final es correcto.\n- "procedimiento_completo": se ven TODOS los pasos necesarios, uno por línea. Si saltó al resultado, o hizo dos o más transformaciones en un solo renglón sin escribirlas, es false aunque el resultado sea correcto. Si el problema exigía comprobación y no está escrita, es false.\n- "intentado": escribió un procedimiento real (no solo copió el enunciado).\n- Si una foto no se lee, falta una hoja o un problema no aparece, márcalo "entregado": false.\n- Si la letra no permite revisar, "legible": false.\n- "hoja": en qué hoja o hojas está ese problema. "nota": si el problema no está bien, en una frase qué falta o qué está mal, señalando el renglón (por ejemplo: "del renglón 2 al 3 quitaste el paréntesis y pasaste el 6 al mismo tiempo").\n${s.diag?'- Es el DIAGNÓSTICO: "intentado" es true si hay procedimiento o si escribió hasta donde llegó con "aquí me atoré". En el mensaje no la regañes por pasos: dile qué temas ya domina y cuáles hay que trabajar.\n':''}- No inventes: si no ves algo, dilo.\n- En "errores" anota CADA error (uno por renglón equivocado) con su "tipo": "signos" (ley de signos o un signo que cambió), "despeje" (pasó mal un término al otro lado), "paso omitido" (se brincó pasos), "aritmética" (cuenta mal hecha), "concepto" (aplicó la regla equivocada), u "otro". En "linea" copia exactamente lo que ella escribió en ese renglón.\n${s.diag?'- Llena "diagnostico" con cada tema y su nivel: "domina", "a medias" o "desde cero".\n':''}"mensaje" para ella: 80 a 160 palabras, en segunda persona, firme y motivador: primero lo que hizo bien y luego exactamente qué corregir. Si aprueba, felicítala sin exagerar.\nResponde con JSON exacto: {"legible":true,"problemas":[{"n":1,"hoja":"1","entregado":true,"intentado":true,"resultado_correcto":true,"procedimiento_completo":true,"nota":""}],"errores":[{"n":1,"tipo":"signos","linea":"…","que_paso":"…","como_corregir":"…"}],"temas_debiles":["…"],${s.diag?'"diagnostico":[{"tema":"…","nivel":"…"}],':''}"mensaje":"…"}`;
+    const p=`${PERSONA}\n\nRevisa la ${s.diag?'entrega del examen diagnóstico':s.exam?'entrega del examen':'tarea'} de la semana ${w} ("${s.t}"). Te mando ${imgs.length} foto${imgs.length>1?'s':''} de su procedimiento a mano, etiquetadas Hoja 1 a Hoja ${imgs.length}. Revisa TODAS las hojas antes de calificar: un problema puede estar en cualquier hoja, empezar en una y seguir en la siguiente, o venir en desorden. Guíate por el número que ella escribió arriba de cada problema; si un problema no tiene número o tiene otro, identifícalo por su contenido (la expresión o ecuación del enunciado). Problemas asignados:\n${d.tarea.problemas.map(x=>`${x.n}. ${x.enunciado}${x.comprobar?' [debe incluir comprobación escrita]':''}`).join('\n')}\n\nResuelve tú cada problema mentalmente, sin escribir tus soluciones. Luego compara contra lo que ella escribió, línea por línea. Tu respuesta completa es solo el objeto JSON de abajo.\nCriterios estrictos:\n- "resultado_correcto": su resultado final es correcto.\n- "procedimiento_completo": se ven TODOS los pasos necesarios, uno por línea. Si saltó al resultado, o hizo dos o más transformaciones en un solo renglón sin escribirlas, es false aunque el resultado sea correcto. Si el problema exigía comprobación y no está escrita, es false.\n- "intentado": escribió un procedimiento real (no solo copió el enunciado).\n- Si una foto no se lee, falta una hoja o un problema no aparece, márcalo "entregado": false.\n- Si la letra no permite revisar, "legible": false.\n- "hoja": en qué hoja o hojas está ese problema. "nota": si el problema no está bien, en una frase qué falta o qué está mal, señalando el renglón (por ejemplo: "del renglón 2 al 3 quitaste el paréntesis y pasaste el 6 al mismo tiempo").\n${s.diag?'- Es el DIAGNÓSTICO: "intentado" es true si hay procedimiento o si escribió hasta donde llegó con "aquí me atoré". En el mensaje no la regañes por pasos: dile qué temas ya domina y cuáles hay que trabajar.\n':''}- No inventes: si no ves algo, dilo.\n- En "errores" anota CADA error (uno por renglón equivocado) con su "tipo": "signos" (ley de signos o un signo que cambió), "despeje" (pasó mal un término al otro lado), "paso omitido" (se brincó pasos), "aritmética" (cuenta mal hecha), "concepto" (aplicó la regla equivocada), u "otro". En "linea" copia exactamente lo que ella escribió en ese renglón.\n${s.diag?'- Llena "diagnostico" con cada tema y su nivel: "domina", "a medias" o "desde cero".\n':''}"mensaje" para ella: 80 a 160 palabras, en segunda persona, firme y motivador: primero lo que hizo bien y luego exactamente qué corregir. Si aprueba, felicítala sin exagerar.\nResponde con JSON exacto: {"legible":true,"problemas":[{"n":1,"hoja":"1","entregado":true,"intentado":true,"resultado_correcto":true,"procedimiento_completo":true,"nota":""}],"errores":[{"n":1,"tipo":"signos","linea":"…","que_paso":"…","como_corregir":"…"}],"temas_debiles":["…"],${s.diag?'"diagnostico":[{"tema":"…","nivel":"…"}],':''}"mensaje":"…"}`;
     let r;try{r=await jsonCall(p,{modelTier:'complex',images:imgs,maxTokens:16000,key:'problemas'})}catch(e){if(!(e&&e.code==='invalid_json'))throw e;say('<span class="spin"></span> La respuesta llegó cortada. El Profe Equis está revisando otra vez…');r=await jsonCall(p+'\n\nIMPORTANTE: no escribas soluciones ni explicaciones fuera del JSON. Tu respuesta completa es un solo objeto JSON, breve.',{modelTier:'complex',images:imgs,maxTokens:16000,key:'problemas'})}
     if(!r||typeof r!=='object'||!Array.isArray(r.problemas))throw {code:'invalid_json'};
-    const pr=r.problemas,n=d.tarea.problemas.length,byN=k=>pr.find(x=>x&&Number(x.n)===k)||{};
-    const okP=x=>{const q=byN(x.n);return q.entregado!==false&&q.resultado_correcto===true&&q.procedimiento_completo===true};
+    const pr=r.problemas,n=d.tarea.problemas.length,nOf=x=>{const m=String(x&&x.n!=null?x.n:'').match(/\d+/);return m?+m[0]:NaN},byN=k=>pr.find(x=>x&&nOf(x)===k)||{};
+    const miss=d.tarea.problemas.filter(x=>!pr.some(y=>y&&nOf(y)===x.n)||byN(x.n).entregado===false).map(x=>x.n);let found2=[];
+    if(r.legible!==false&&miss.length){
+      say(`<span class="spin"></span> No encontró ${miss.length===1?'el problema':'los problemas'} ${miss.join(', ')}. Los está buscando otra vez en todas tus hojas…`);
+      const p2=`${PERSONA}\n\nSEGUNDA BÚSQUEDA. En la revisión de la ${s.diag?'entrega del examen diagnóstico':s.exam?'entrega del examen':'tarea'} de la semana ${w} no se encontraron estos problemas en las fotos: ${miss.join(', ')}. Te mando otra vez las ${imgs.length} hojas, etiquetadas Hoja 1 a Hoja ${imgs.length}. Búscalos con mucho cuidado en TODAS: pueden no tener número o tener otro, estar en el margen, a la mitad de otra hoja, girados, o empezar en una hoja y seguir en otra. Identifícalos por su contenido (la expresión o ecuación del enunciado).\nProblemas a buscar:\n${d.tarea.problemas.filter(x=>miss.includes(x.n)).map(x=>`${x.n}. ${x.enunciado}${x.comprobar?' [debe incluir comprobación escrita]':''}`).join('\n')}\n\nCalifica cada uno con los mismos criterios estrictos: "resultado_correcto" (su resultado final es correcto), "procedimiento_completo" (se ven todos los pasos, uno por renglón, y la comprobación escrita si se pedía), "intentado" (escribió un procedimiento real).${s.diag?' Es el DIAGNÓSTICO: "intentado" es true si hay procedimiento o si escribió hasta donde llegó con "aquí me atoré".':''} Solo si de verdad no aparece en ninguna hoja, "entregado": false. No inventes.\nTu respuesta completa es solo este JSON: {"problemas":[{"n":1,"hoja":"1","entregado":true,"intentado":true,"resultado_correcto":true,"procedimiento_completo":true,"nota":""}],"errores":[{"n":1,"tipo":"signos","linea":"…","que_paso":"…","como_corregir":"…"}]}`;
+      try{const r2=await jsonCall(p2,{modelTier:'complex',images:imgs,maxTokens:8000,key:'problemas'});
+        if(r2&&Array.isArray(r2.problemas))r2.problemas.forEach(q=>{const k=nOf(q);if(!q||!miss.includes(k)||q.entregado===false)return;const i=pr.findIndex(y=>y&&nOf(y)===k);if(i>=0)pr[i]=q;else pr.push(q);found2.push(k)});
+        if(found2.length&&r2&&Array.isArray(r2.errores))r.errores=(Array.isArray(r.errores)?r.errores:[]).concat(r2.errores.filter(e=>found2.includes(nOf(e))));
+      }catch(e){}
+      say('<span class="spin"></span> El Profe Equis está terminando la revisión…');
+    }
+    const okP=x=>{const q=byN(x.n);return q.entregado!==false&&q.intentado!==false&&q.resultado_correcto===true&&q.procedimiento_completo===true};
     const good=d.tarea.problemas.filter(okP).length,cal=Math.round(good/n*100)/10;
-    const allSteps=d.tarea.problemas.every(x=>{const q=byN(x.n);return q.entregado!==false&&q.procedimiento_completo===true});
+    const allSteps=d.tarea.problemas.every(x=>{const q=byN(x.n);return q.entregado!==false&&q.intentado!==false&&q.procedimiento_completo===true});
     const allTried=d.tarea.problemas.every(x=>{const q=byN(x.n);return q.entregado!==false&&q.intentado!==false});
     const legible=r.legible!==false;
-    const det=d.tarea.problemas.map(x=>{const q=byN(x.n),has=pr.some(y=>y&&Number(y.n)===x.n);const st=!legible?'ilegible':(!has||q.entregado===false)?'falta':q.intentado===false?'en blanco':s.diag?'ok':q.resultado_correcto!==true?'resultado':q.procedimiento_completo!==true?'pasos':'ok';return {n:x.n,s:st,h:String(q.hoja==null?'':q.hoja).slice(0,12),t:String(q.nota||'').slice(0,240)}});
+    const det=d.tarea.problemas.map(x=>{const q=byN(x.n),has=pr.some(y=>y&&nOf(y)===x.n);const st=!legible?'ilegible':(!has||q.entregado===false)?'falta':q.intentado===false?'en blanco':s.diag?'ok':q.resultado_correcto!==true?'resultado':q.procedimiento_completo!==true?'pasos':'ok';return {n:x.n,s:st,h:String(q.hoja==null?'':q.hoja).slice(0,12),t:String(q.nota||'').slice(0,240)}});
     const ok=s.diag?true:legible&&cal>=PASS&&allSteps;
     const TIPOS=['signos','despeje','paso omitido','aritmética','concepto'];
     const at={at:new Date(now()).toISOString(),calif:cal,aprobada:ok,recuperacion:late,fotos:ids,legible,
@@ -700,17 +728,22 @@ async function grade(w){
       mensaje:String(r.mensaje||'').slice(0,2000),
       errores:(Array.isArray(r.errores)?r.errores:[]).slice(0,14).map(x=>{const t=String(x&&x.tipo||'').toLowerCase().trim();return {n:String(x&&x.n!=null?x.n:'').slice(0,6),tipo:TIPOS.includes(t)?t:'otro',linea:String(x&&x.linea||'').slice(0,160),que_paso:String(x&&x.que_paso||'').slice(0,300),como_corregir:String(x&&x.como_corregir||'').slice(0,300)}})};
     if(!ok&&!legible)at.mensaje='No se lee tu letra o las fotos. Vuelve a tomarlas con buena luz, una hoja por foto.\n'+at.mensaje;
-    else if(!ok&&!s.diag&&cal>=PASS&&!allSteps)at.mensaje='Tienes resultados correctos, pero te brincaste pasos. Así no se aprueba: reescribe esos problemas con cada paso.\n'+at.mensaje;
-    else if(!ok&&!s.diag)at.mensaje=`Llevas ${good} de ${n} problemas bien hechos y completos; necesitas al menos ${Math.ceil(PASS/10*n)}.\n`+at.mensaje;
+    else if(!ok&&!s.diag){const faltan=det.filter(x=>x.s==='falta').map(x=>x.n),need=Math.ceil(PASS/10*n),parts=[];
+      if(faltan.length)parts.push(`No encontré en tus fotos ${faltan.length===1?'el problema':'los problemas'} ${faltan.join(', ')}, ni buscando dos veces. Revisa que esa hoja esté subida, completa y con el número del problema arriba.`);
+      const blank=det.filter(x=>x.s==='en blanco').map(x=>x.n);if(blank.length)parts.push(`Dejaste en blanco ${blank.length===1?'el problema':'los problemas'} ${blank.join(', ')}: cada problema necesita su procedimiento completo.`);
+      if(good<need)parts.push(`Llevas ${good} de ${n} problemas bien hechos y completos; necesitas al menos ${need}.`);
+      else if(det.some(x=>x.s==='pasos'))parts.push('Tienes resultados correctos, pero te brincaste pasos. Así no se aprueba: reescribe esos problemas con cada paso.');
+      at.mensaje=parts.join('\n')+'\n'+at.mensaje}
     else if(s.diag&&det.some(x=>x.s!=='ok'))at.mensaje=`Diagnóstico entregado. El revisor no encontró o vio en blanco: ${det.filter(x=>x.s!=='ok').map(x=>x.n).join(', ')}; esos cuentan como temas por trabajar.\n`+at.mensaje;
-    else if(false)at.mensaje=`Para aprobar el diagnóstico tienen que aparecer los ${n} problemas, cada uno con procedimiento o con "aquí me atoré". Faltan o están en blanco: ${det.filter(x=>x.s!=='ok').map(x=>x.n).join(', ')}. Agrega esas hojas (o complétalas) y vuelve a entregar todas.\n`+at.mensaje;
+    if(found2.length)at.mensaje=`En una segunda búsqueda sí aparecieron ${found2.length===1?'el problema':'los problemas'} ${found2.sort((a,b)=>a-b).join(', ')} y ya ${found2.length===1?'está calificado':'están calificados'}.\n`+at.mensaje;
+    if(!ok)at.mensaje+=`\n\nTus hojas siguen cargadas: quita solo las que vas a rehacer, sube las nuevas y vuelve a entregar.`;
     const patch={intentos:[...(d.intentos||[]),at].slice(-8),temas_debiles:(Array.isArray(r.temas_debiles)?r.temas_debiles:[]).map(x=>String(x).slice(0,80)).slice(0,8)};
     if(s.diag&&Array.isArray(r.diagnostico))patch.diagnostico=r.diagnostico.slice(0,20).map(x=>({tema:String(x&&x.tema||'').slice(0,80),nivel:String(x&&x.nivel||'').slice(0,20)}));
     if(ok){patch.aprobada=true;patch.atiempo=!late;patch.calif=late?0:cal;patch.aprobadaAt=at.at}
-    await save(w,patch);pics[w]=[];if(ok&&late)sel=null;
-    busy['g'+w]=0;renderWeek();
+    await save(w,patch);if(ok)pics[w]=[];else pics[w]=imgs.map((b,i)=>{try{b._sh=true;b._bid=ids[i]}catch(e){}return b});keepPics(w);if(ok&&late)sel=null;
+    busy['g'+w]=0;if(onWeek())renderWeek();
     const t=$('#tar .att');if(t)t.scrollIntoView({block:'start'});
-  }catch(e){busy['g'+w]=0;say(esc(ERRMSG(e)),'err');if(btn)btn.disabled=false}
+  }catch(e){busy['g'+w]=0;say(esc(ERRMSG(e)),'err');GM[w]='';const b=$('#b-env');if(b)b.disabled=false}
 }
 
 // ---------- fotos y visor ----------
@@ -865,7 +898,7 @@ async function renderPanel(){
   $('#b-ktest').onclick=async()=>{const km=$('#km'),v=$('#k-key').value.trim();if(v&&/^sk-ant-/.test(v))try{localStorage.setItem('ca-key',v)}catch(e){}km.innerHTML='<span class="spin"></span> Probando…';try{await callClaude('Responde solo: listo',{maxTokens:20});km.textContent='Conexión correcta con Claude.';km.className='st-aprobada'}catch(e){km.textContent=ERRMSG(e)+(e&&e.message?' ('+e.message+')':'');km.className='err'}};
   $('#b-bk').onclick=async()=>{const t=await backupJSON(),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download='cuaderno-respaldo-'+todayKey()+'.json';document.body.append(a);a.click();a.remove();$('#bm').textContent='Respaldo descargado.'};
   $('#b-rs').onclick=()=>$('#f-rs').click();
-  $('#f-rs').onchange=async()=>{const f=$('#f-rs').files[0];if(!f)return;try{await restoreJSON(await f.text());$('#bm').textContent='Respaldo restaurado.';renderPanel()}catch(e){$('#bm').textContent=e.message;$('#bm').className='err'}};
+  $('#f-rs').onchange=async()=>{const f=$('#f-rs').files[0];if(!f)return;try{await restoreJSON(await f.text());renderPanel();const m=$('#bm');if(m){m.textContent='Respaldo restaurado.';m.className='muted'}}catch(e){$('#bm').textContent=e.message;$('#bm').className='err'}};
   app.querySelectorAll('[data-man]').forEach(b=>b.onclick=()=>{const w=+b.dataset.man,s=SY[w-1],late=now()>due(w);
     overlay(`<h2>Aprobar a mano la semana ${w}</h2><p>${esc(s.t)}</p>${s.diag?'<p>El diagnóstico queda aprobado y ella pasa a lo que sigue.</p>':`<p>${late?'<b>Ya venció:</b> por las reglas queda con calificación 0, pero se desbloquea lo que sigue.':'Pon la calificación que le das (0 a 10).'}</p>`}<form id="f-man" class="row">${s.diag||late?'':'<input id="m-cal" type="number" min="0" max="10" step="0.1" value="8" aria-label="Calificación" style="max-width:120px">'}<button>Aprobar</button></form><p id="m-msg" class="err"></p>`);
     $('#f-man').onsubmit=async ev=>{ev.preventDefault();let cal=s.diag?null:late?0:Number(($('#m-cal')||{}).value);if(!s.diag&&!late&&!(cal>=0&&cal<=10)){$('#m-msg').textContent='Calificación de 0 a 10.';return}
