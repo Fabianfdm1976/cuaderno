@@ -288,7 +288,7 @@ function reqFor(dias,key){
 
 // ===== APP =====
 // ===== VERSIÓN GITHUB: guardado en esta compu (IndexedDB), Claude con la API key de papá y hora de internet =====
-const VERSION='1.5';
+const VERSION='1.5.1';
 const _DN=()=>Date.now();
 let tOff=0;try{tOff=Number(localStorage.getItem('ca-toff'))||0}catch(e){}
 const now=()=>_DN()+tOff;
@@ -323,7 +323,8 @@ new MutationObserver(()=>hydrate()).observe(document.documentElement,{childList:
 // --- Claude con la API key (Opus 5.5 en lecciones, tareas y revisión de fotos; Sonnet 5.5 en práctica y explicaciones) ---
 let PREVIEW=false; // versión de prueba dentro de Claude: usa Claude de la cuenta de papá en lugar de la API key
 const MODEL={complex:'claude-opus-5-5',default:'claude-sonnet-5-5'};
-const getKey=()=>{try{return localStorage.getItem('ca-key')||''}catch(e){return ''}};
+const cleanKey=k=>String(k||'').replace(/[^A-Za-z0-9_\-]/g,'');
+const getKey=()=>{try{const k=localStorage.getItem('ca-key')||'',c=cleanKey(k);if(c!==k)localStorage.setItem('ca-key',c);return c}catch(e){return ''}};
 function b64(blob){return new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(String(f.result).split(',')[1]);f.onerror=()=>rej(f.error);f.readAsDataURL(blob)})}
 async function callClaude(input,opts={}){
   const key=getKey();if(!key)throw {code:'no_key'};
@@ -332,10 +333,19 @@ async function callClaude(input,opts={}){
   if(merged[0].role!=='user')merged.unshift({role:'user',content:'Hola.'});
   if(opts.images&&opts.images.length){const last=merged[merged.length-1];const blocks=[];const nI=opts.images.length;for(let i=0;i<nI;i++){blocks.push({type:'text',text:`Hoja ${i+1} de ${nI}:`});blocks.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:await b64(opts.images[i])}})}blocks.push({type:'text',text:last.content});last.content=blocks}
   const tier=opts.modelTier==='complex'?'complex':'default';
-  let r;try{r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-    body:JSON.stringify({model:MODEL[tier],max_tokens:opts.maxTokens||(tier==='complex'?8000:1500),stream:true,messages:merged})})}catch(e){throw {code:'offline'}}
-  if(!r.ok){let j=null;try{j=await r.json()}catch(e){}const m=(j&&j.error&&j.error.message)||'';
-    throw {code:r.status===401?'bad_key':r.status===429?'rate_limited':r.status===529||r.status===503?'overloaded':/credit|billing|balance/i.test(m)?'no_credit':/image/i.test(m)?'image_rejected':'api',message:m}}
+  const body=JSON.stringify({model:MODEL[tier],max_tokens:opts.maxTokens||(tier==='complex'?8000:1500),stream:true,messages:merged});
+  let r=null,lastErr=null;
+  for(let a=0;a<2;a++){
+    r=null;
+    try{r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body})}
+    catch(e){const t=String((e&&e.message)||'');if(/ISO-8859-1|Invalid value|headers/i.test(t))throw {code:'bad_key',message:'la clave tiene caracteres que no van'};lastErr={code:'offline'}}
+    if(r&&r.ok)break;
+    if(r){let j=null;try{j=await r.json()}catch(e){}const st=r.status,m=(j&&j.error&&j.error.message)||'',ty=(j&&j.error&&j.error.type)||'';
+      lastErr={code:st===401?'bad_key':st===403?'forbidden':st===404?'not_found':st===413?'too_big':st===429?'rate_limited':(st===529||st===503||ty==='overloaded_error')?'overloaded':st>=500?'server':/credit|billing|balance/i.test(m)?'no_credit':/usage limit|spend(ing)? limit/i.test(m)?'limit':/image/i.test(m)?'image_rejected':'api',message:m,status:st};
+      if(lastErr.code!=='overloaded'&&lastErr.code!=='server')throw lastErr}
+    if(a===0)await new Promise(x=>setTimeout(x,2500))
+  }
+  if(!r||!r.ok)throw lastErr||{code:'api'};
   const rd=r.body.getReader(),dec=new TextDecoder();let buf='',text='',stop='';
   for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
     while((i=buf.indexOf('\n\n'))>=0){const ev=buf.slice(0,i);buf=buf.slice(i+2);const dl=ev.split('\n').find(l=>l.startsWith('data:'));if(!dl)continue;let d;try{d=JSON.parse(dl.slice(5))}catch(e){continue}
@@ -401,7 +411,11 @@ let gymCur=null,gymRes=null,gymLad='S',gymText='';
 const isBusy=()=>Object.values(busy).some(Boolean);
 const onWeek=()=>!['#gimnasio','#plan','#panel'].includes(location.hash),GM={};
 const typing=()=>{const a=document.activeElement;return !!a&&(a.tagName==='TEXTAREA'||(a.tagName==='INPUT'&&a.type!=='file'))};
-const ERRMSG=e=>({no_key:'Falta conectar a Claude. Papá lo configura en Panel de papá.',bad_key:'La clave de Claude no es válida. Papá la revisa en Panel de papá.',no_credit:'La cuenta de Claude de papá se quedó sin saldo. Avísale.',overloaded:'Claude está saturado en este momento. Intenta en unos minutos.',offline:'Sin internet. Revisa tu conexión e intenta de nuevo.'})[e&&e.code]||ERRMSG0(e);
+const ERRMSG=e=>{const c=e&&e.code,why=e&&e.message?` (Claude dice: ${e.message})`:(e&&e.status?` (código ${e.status})`:'');
+  const M={no_key:'Falta conectar a Claude. Papá lo configura en Panel de papá.',bad_key:'La clave de Claude no es válida o se copió mal. Papá la revisa en Panel de papá.'+why,no_credit:'La cuenta de Claude de papá se quedó sin saldo. Avísale.',overloaded:'Claude está saturado en este momento. Intenta en unos minutos.',
+    offline:'Sin internet: la compu no logró conectarse con Claude. Revisa el wifi e intenta de nuevo.',forbidden:'La clave de Claude no tiene permiso para usarse. Papá la revisa en su cuenta de Claude.'+why,not_found:'Claude no encontró lo que pidió el Cuaderno.'+why,
+    limit:'La cuenta de Claude de papá llegó a su límite de gasto. Avísale.'+why,too_big:'Las fotos pesan demasiado juntas. Entrega menos hojas a la vez o tómalas de nuevo.',server:'Claude tuvo una falla de su lado. Intenta en unos minutos.'+why,api:'Claude rechazó la petición.'+why};
+  if(M[c])return M[c];if(!c&&e&&e.message)return 'Algo falló en el Cuaderno: '+e.message;return ERRMSG0(e)};
 const ERRMSG0=e=>{const c=e&&e.code;return c==='rate_limited'?'Se alcanzó el límite de uso de Claude por ahora. Espera unos minutos y vuelve a intentar.':c==='not_granted'||c==='sampling_disabled'?'Claude no tiene permiso en esta app. Ábrela de nuevo y acepta el permiso cuando lo pida.':c==='session_expired'?'La sesión de Claude expiró: vuelve a iniciar sesión.':c==='image_rejected'?'Una de las fotos no se pudo usar. Tómala otra vez en JPG o PNG.':c==='images_unavailable'?'Este visor no puede enviar fotos a Claude. Usa la app instalada en la computadora.':c==='refused'?'Claude no quiso procesar esto. Revisa que las fotos sean solo de tu cuaderno.':c==='invalid_json'||c==='empty_completion'?'La respuesta llegó incompleta. Intenta de nuevo.':'No se pudo completar. Revisa tu internet e intenta de nuevo.'};
 
 function md(t){
@@ -894,8 +908,8 @@ async function renderPanel(){
   <details style="margin-top:20px"><summary>Cambiar PIN</summary><form id="f-chg" class="row" style="margin-top:8px"><input id="op" type="password" inputmode="numeric" placeholder="PIN actual" aria-label="PIN actual"><input id="np" type="password" inputmode="numeric" placeholder="PIN nuevo (4 a 8 dígitos)" aria-label="PIN nuevo"><button>Cambiar</button></form><p id="cm" class="muted"></p></details></div></div>`;
   $('#b-out').onclick=()=>{panelOpen=false;renderPanel()};
   try{if(navigator.storage&&navigator.storage.persisted)navigator.storage.persisted().then(p=>{const x=$('#pst');if(x)x.textContent=p?'guardado protegido del borrado automático':'guardado normal del navegador'})}catch(e){}
-  $('#f-key').onsubmit=ev=>{ev.preventDefault();const v=$('#k-key').value.trim();if(!/^sk-ant-/.test(v)){$('#km').textContent='La API key empieza con sk-ant-.';return}try{localStorage.setItem('ca-key',v)}catch(e){}renderPanel()};
-  $('#b-ktest').onclick=async()=>{const km=$('#km'),v=$('#k-key').value.trim();if(v&&/^sk-ant-/.test(v))try{localStorage.setItem('ca-key',v)}catch(e){}km.innerHTML='<span class="spin"></span> Probando…';try{await callClaude('Responde solo: listo',{maxTokens:20});km.textContent='Conexión correcta con Claude.';km.className='st-aprobada'}catch(e){km.textContent=ERRMSG(e)+(e&&e.message?' ('+e.message+')':'');km.className='err'}};
+  $('#f-key').onsubmit=ev=>{ev.preventDefault();const v=cleanKey($('#k-key').value);if(!/^sk-ant-/.test(v)){$('#km').textContent='La API key empieza con sk-ant-.';return}try{localStorage.setItem('ca-key',v)}catch(e){}renderPanel()};
+  $('#b-ktest').onclick=async()=>{const km=$('#km'),v=cleanKey($('#k-key').value);if(v&&/^sk-ant-/.test(v))try{localStorage.setItem('ca-key',v)}catch(e){}km.innerHTML='<span class="spin"></span> Probando…';try{await callClaude('Responde solo: listo',{maxTokens:20});km.textContent='Conexión correcta con Claude.';km.className='st-aprobada'}catch(e){const em=ERRMSG(e);km.textContent=em+(e&&e.message&&!em.includes(e.message)?' ('+e.message+')':'');km.className='err'}};
   $('#b-bk').onclick=async()=>{const t=await backupJSON(),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download='cuaderno-respaldo-'+todayKey()+'.json';document.body.append(a);a.click();a.remove();$('#bm').textContent='Respaldo descargado.'};
   $('#b-rs').onclick=()=>$('#f-rs').click();
   $('#f-rs').onchange=async()=>{const f=$('#f-rs').files[0];if(!f)return;try{await restoreJSON(await f.text());renderPanel();const m=$('#bm');if(m){m.textContent='Respaldo restaurado.';m.className='muted'}}catch(e){$('#bm').textContent=e.message;$('#bm').className='err'}};
